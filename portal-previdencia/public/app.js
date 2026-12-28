@@ -1,0 +1,16 @@
+const raiz = document.documentElement
+const le = (k) => { try { return localStorage.getItem(k) } catch { return null } }
+const poe = (k, v) => { try { localStorage.setItem(k, v) } catch { /* navegador sem armazenamento */ } }
+let fonte = Number(le('fonte')) || 0
+const aplica = () => {
+  raiz.dataset.fonte = fonte
+  raiz.classList.toggle('contraste', le('contraste') === '1')
+}
+aplica()
+document.querySelectorAll('[data-fonte]').forEach((b) => b.tagName === 'BUTTON' && b.addEventListener('click', () => {
+  fonte = Math.max(-1, Math.min(3, fonte + Number(b.dataset.fonte))); poe('fonte', fonte); aplica()
+}))
+document.querySelectorAll('[data-contraste]').forEach((b) => {
+  b.setAttribute('aria-pressed', raiz.classList.contains('contraste'))
+  b.addEventListener('click', () => { const l = raiz.classList.toggle('contraste'); poe('contraste', l ? '1' : '0'); b.setAttribute('aria-pressed', l) })
+})

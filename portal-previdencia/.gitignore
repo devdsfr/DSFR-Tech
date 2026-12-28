@@ -1,0 +1,6 @@
+node_modules
+dados
+.env
+*.log
+# Projeto anterior. O historico dele contem credenciais: nunca enviar.
+old/

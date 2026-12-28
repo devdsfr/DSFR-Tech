@@ -1,0 +1,54 @@
+# Portal de previdência
+
+Site, CMS, portal da transparência e painel Pró-Gestão para fundos de previdência municipais (RPPS). Um só sistema atende vários fundos, com marca, usuários e dados separados.
+
+## Abrir no computador
+
+Precisa do Node.js 22.13 ou mais novo. No Windows, dê dois cliques em `iniciar.bat`. Ou, no terminal:
+
+    npm ci
+    npm run demo
+    npm start
+
+Abra http://localhost:3000. Os acessos de demonstração ficam em `dados/acesso-demo.txt`, com senha gerada no seu computador.
+
+## Perfis do painel
+
+| Perfil | Acesso |
+|---|---|
+| Administrador | Tudo, mais usuários, dados do fundo e histórico |
+| Comunicação | Notícias, páginas, documentos, pagamentos, conselhos e reuniões |
+| Financeiro | Receitas, despesas, contratos, folha, documentos e pagamentos |
+| Controle interno | Pró-Gestão, documentos, conselhos e reuniões |
+| Ouvidoria | Mensagens recebidas |
+
+## Cadastrar um fundo real
+
+    npm run novo-fundo -- --slug=meufundo --sigla=MEUPREV --nome="Fundo de Previdência de ..." --municipio="..." --uf=GO --email=admin@exemplo.gov.br
+
+A senha aparece uma vez. As páginas iniciais entram como rascunho: revise os textos com o fundo. Use `--dominio=` para o endereço próprio.
+
+Em produção, comece com um banco vazio, sem rodar `npm run demo`.
+
+## Colocar no ar
+
+- Hospedagem com disco permanente: banco e arquivos ficam em `dados/` (ou em `DADOS_DIR`).
+- HTTPS obrigatório. Atrás de um proxy, defina `PROXY=1`.
+- `PORT` muda a porta. `/saude` responde se o servidor está de pé.
+- Faça cópia diária da pasta `dados`, com o servidor parado ou com `sqlite3 portal.db ".backup copia.db"`.
+
+## Ainda não tem
+
+- Envio de e-mail (a resposta da ouvidoria é consultada por protocolo e chave)
+- Recuperação de senha por e-mail e verificação em duas etapas
+- Integração com o sistema contábil (a entrada é manual ou por CSV)
+- Tradução em Libras (VLibras)
+- Auditoria formal de acessibilidade (eMAG/WCAG) e teste de invasão
+
+## Regras do Pró-Gestão
+
+Ficam em `src/progestao.js`, com base no Manual versão 4.1, de 13/04/2026. O painel é uma autoavaliação: o nível de cada ação é informado pelo fundo, conforme o Manual.
+
+## Testes
+
+    npm test

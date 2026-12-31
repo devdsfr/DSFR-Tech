@@ -20,7 +20,9 @@ function pdf(titulo, linhas) {
 }
 
 const dia = hoje(), ano = +dia.slice(0, 4), fimMes = (n) => { const d = somaMeses(dia.slice(0, 7) + '-01', -n + 1); return somaDias(d, -1) }
-const senha = senhaAleatoria(), hash = await geraHash(senha)
+// DEMO_SENHA fixa a senha quando os dados são recriados a cada início (deploy de demonstração).
+if (process.env.DEMO_SENHA && process.env.DEMO_SENHA.length < 12) throw new Error('DEMO_SENHA precisa de pelo menos 12 caracteres.')
+const senha = process.env.DEMO_SENHA || senhaAleatoria(), hash = await geraHash(senha)
 const FUNDOS = [
   { slug: 'ipeprev', sigla: 'IPÊPREV', nome: 'Fundo de Previdência dos Servidores de Vale do Ipê', municipio: 'Vale do Ipê', uf: 'GO', cor: '#3a2a6d', destaque: '#f4bd19', nivel_meta: 2, nivel_certificado: 1, esc: 1, dom: 'ipeprev.example' },
   { slug: 'garcasprev', sigla: 'GARÇASPREV', nome: 'Instituto de Previdência de Porto das Garças', municipio: 'Porto das Garças', uf: 'TO', cor: '#0b5563', destaque: '#ff9b71', nivel_meta: 1, nivel_certificado: 0, esc: 0.4, dom: 'garcasprev.example' },

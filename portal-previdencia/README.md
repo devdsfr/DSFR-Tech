@@ -37,6 +37,10 @@ Em produção, comece com um banco vazio, sem rodar `npm run demo`.
 - `PORT` muda a porta. `/saude` responde se o servidor está de pé.
 - Faça cópia diária da pasta `dados`, com o servidor parado ou com `sqlite3 portal.db ".backup copia.db"`.
 
+### Demonstração no Render
+
+O `render.yaml`, na raiz do repositório, publica esta pasta no plano gratuito. Nele não há disco permanente: os dados de exemplo são recriados a cada início e o que for cadastrado se perde. A senha dos usuários de exemplo é a variável `DEMO_SENHA`, na aba Environment do serviço. Para um fundo real, use um plano com disco, defina `DADOS_DIR` no disco e troque o comando de início para `npm start`.
+
 ## Ainda não tem
 
 - Envio de e-mail (a resposta da ouvidoria é consultada por protocolo e chave)

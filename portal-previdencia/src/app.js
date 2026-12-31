@@ -48,6 +48,7 @@ export function criaApp() {
       }
     }
     req.fundo = f || null
+    if (!f || f.demo) res.set('X-Robots-Tag', 'noindex') // demonstração não deve aparecer no Google
     if (f || req.path !== '/') return next()
     const fs = todos('SELECT * FROM fundos ORDER BY nome')
     res.send(String(simples('Portais de previdência', fs.length

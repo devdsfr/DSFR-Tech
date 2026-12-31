@@ -10,6 +10,7 @@
   "scripts": {
     "start": "node --disable-warning=ExperimentalWarning src/server.js",
     "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
+    "start:demo": "npm run demo && npm start",
     "demo": "node --disable-warning=ExperimentalWarning scripts/demo.js",
     "novo-fundo": "node --disable-warning=ExperimentalWarning scripts/novo-fundo.js",
     "test": "node --disable-warning=ExperimentalWarning --test"

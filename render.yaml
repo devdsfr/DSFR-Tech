@@ -1,0 +1,17 @@
+# Publica somente a pasta portal-previdencia. O blog continua no servico dele.
+services:
+  - type: web
+    name: portal-previdencia
+    runtime: node
+    plan: free
+    rootDir: portal-previdencia
+    buildCommand: npm ci
+    startCommand: npm run start:demo
+    healthCheckPath: /saude
+    envVars:
+      - key: NODE_VERSION
+        value: 22.24.0
+      - key: PROXY
+        value: "1"
+      - key: DEMO_SENHA
+        generateValue: true

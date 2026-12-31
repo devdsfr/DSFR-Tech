@@ -36,4 +36,5 @@ footer .faixa{padding-block:1.6rem}footer p{max-width:50rem}footer p a{margin-ri
 @media (max-width:62rem){.cartoes{grid-template-columns:1fr 1fr 1fr}.cartoes li:nth-child(4){border-left:0;padding-left:0}.cartoes li:nth-child(n+4){border-top:1px solid var(--linha)}}
 @media (max-width:52rem){.grade2{grid-template-columns:1fr}.mais{margin-left:0}}
 @media (max-width:36rem){.troca,.periodo{width:100%}.troca select,.periodo select{flex:1;min-width:0}.cartoes{grid-template-columns:1fr 1fr}.cartoes li,.cartoes li:nth-child(4){border-left:0;padding:.8rem .8rem .8rem 0;border-top:1px solid var(--linha)}.cartoes li:nth-child(-n+2){border-top:0}.seletor nav ul{overflow-x:auto;flex-wrap:nowrap;gap:1.3rem}.seletor nav a{white-space:nowrap}.eixo{font-size:18px}.compara{min-width:34rem}.ficha2{grid-template-columns:1fr}.ficha2 dd{margin-bottom:.5em}.indep{flex-basis:100%}.utilidades .faixa{flex-wrap:wrap}}
+@page{margin:16mm 14mm}
 @media print{.utilidades,.seletor,footer,.naoimprime,.pular{display:none!important}body{font-size:11pt}.interna{padding:0}h2{break-after:avoid}table,svg{break-inside:avoid}.relatorio{max-width:none}}

@@ -9,7 +9,7 @@ const { values: v } = parseArgs({ options: { slug: s, sigla: s, nome: s, municip
 const falta = ['slug', 'sigla', 'nome', 'municipio', 'uf', 'email'].filter((k) => !v[k])
 const sai = (m) => { console.error(m); process.exit(1) }
 if (falta.length) sai('Faltou informar: ' + falta.map((k) => '--' + k).join(', '))
-if (!/^[a-z0-9-]{2,40}$/.test(v.slug) || ['saude', '_', 'm', 'tema.css'].includes(v.slug)) sai('--slug aceita letras minusculas, numeros e hifen.')
+if (!/^[a-z0-9-]{2,40}$/.test(v.slug) || ['saude', '_', 'm', 'regiao', 'tema.css'].includes(v.slug)) sai('--slug aceita letras minusculas, numeros e hifen.')
 if (um('SELECT 1 x FROM fundos WHERE slug=?', v.slug)) sai('Ja existe um fundo com esse slug.')
 const senha = senhaAleatoria(), hash = await geraHash(senha)
 transacao(() => {

@@ -8,14 +8,16 @@ const HORAS = 6
 const espera = (ms) => new Promise((ok) => setTimeout(ok, ms))
 
 export async function pagina(url, busca, pausa, tentativas = 4) {
-  let erro
+  let erro, pedido = 0
   for (let i = 0; i < tentativas; i++) {
-    if (i) await espera(pausa * 2 ** i)
+    // Espera crescente com variação aleatória; se a fonte disser quanto esperar, vale o que ela pediu.
+    if (i) await espera(Math.max(pausa * 2 ** i * (0.7 + Math.random() * 0.6), pedido))
     try {
       const r = await busca(url, { signal: AbortSignal.timeout(60e3), headers: { accept: 'application/json' } })
       if (r.status === 204) return { data: [], totalPaginas: 0, totalRegistros: 0 }
       if (r.ok) return await r.json()
-      erro = new Error(`PNCP respondeu ${r.status}`)
+      erro = new Error(`${new URL(url).host} respondeu ${r.status}`)
+      pedido = r.status === 429 ? Math.min(60, Number(r.headers.get('retry-after')) || 0) * 1000 : 0
       if (r.status < 500 && r.status !== 429) break
     } catch (e) { erro = e }
   }

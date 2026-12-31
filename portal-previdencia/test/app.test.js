@@ -173,11 +173,11 @@ test('leitura das respostas oficiais', () => {
   assert.equal(M.leCRP([{ nr_crp: '1', dt_emissao: '10/12/2026', dt_validade: '08/06/2027' }, { nr_crp: '2', dt_emissao: '08/09/2026', dt_validade: '07/03/2027' }]).numero, '1')
   assert.equal(M.leCRP([]), null)
   const c = M.leCarteira([{ dt_ano: 2026, dt_mes_bimestre: 9, vl_total_atual: '5' }, { dt_ano: 2026, dt_mes_bimestre: 10, no_segmento: 'A', vl_total_atual: '10.10' }, { dt_ano: 2026, dt_mes_bimestre: 10, no_segmento: 'A', vl_total_atual: '0.20' }])
-  assert.deepEqual(c, { ref: '2026-10', total: 1030, segmentos: [{ nome: 'A', valor: 1030 }] })
+  assert.deepEqual(c, { ref: '2026-10', serie: [{ ref: '2026-09', total: 500 }, { ref: '2026-10', total: 1030 }], aplicacoes: [{ segmento: 'A', tipo: '', ativo: '', nome: '', valor: 1030 }], total: 1030, segmentos: [{ nome: 'A', valor: 1030 }] })
   assert.deepEqual(M.leAliquotas([{ id_vigente: 'NÃO VIGENTE' }]), [])
   assert.deepEqual(M.leOrgaos([{ nr_cnpj_orgao: 97857000171, no_orgao: 'P' }, { nr_cnpj_orgao: 97857000171, no_orgao: 'Q' }]), [{ cnpj: '00097857000171', nome: 'P' }])
   const r = M.leRREO([{ exercicio: 2026, periodo: 5, cod_conta: 'TotalReceitasRPPSPrevidenciario', coluna: 'RECEITAS REALIZADAS ATÉ O BIMESTRE (b)', valor: 1.5 }, { cod_conta: 'TotalReceitasRPPSPrevidenciario', coluna: 'PREVISÃO ATUALIZADA (a)', valor: 9 }, { cod_conta: 'TotalDasDespesasRPPSPrevidenciario', coluna: 'DESPESAS LIQUIDADAS ATÉ O BIMESTRE (e)', valor: 1 }, { cod_conta: 'TotalDasDespesasRPPSPrevidenciario', coluna: 'DESPESAS PAGAS ATÉ O BIMESTRE (f)', valor: 7 }])
-  assert.deepEqual(r, { ano: 2026, bimestre: 5, capitalizacao: { TotalReceitasRPPS: 150, TotalDasDespesasRPPS: 100 }, reparticao: null })
+  assert.deepEqual(r, { ano: 2026, bimestre: 5, capitalizacao: { TotalReceitasRPPS: 150, TotalDasDespesasRPPS: 100 }, reparticao: null, aporte: null, adminReceitas: null, adminDespesas: null })
 })
 test('busca de município ignora acento', () => {
   assert.equal(M.procura('goiania')[0].ibge, 5208707); assert.equal(M.procura('santo antonio do descoberto')[0].ibge, 5219753); assert.deepEqual(M.procura('xyzxyz'), [])
@@ -226,4 +226,60 @@ test('links externos e arquivos abrem em nova guia; menu interno não', async ()
     }
   }
   assert.ok(vistos > 5)
+})
+
+test('regiões: 21 e 11 municípios, comparação, ordem e seletor agrupado', async () => {
+  assert.deepEqual(M.regioes.map((r) => r.municipios.length), [21, 11])
+  for (const r of M.regioes) for (const i of r.municipios) assert.ok(M.cadastro(i), String(i))
+  M.inclui(5201405, { coletar: false })
+  const h = await (await get('/regiao/goiania?ordem=nome')).text()
+  assert.ok(h.indexOf('/m/5201405">Aparecida') < h.indexOf('/m/5208707">Goiânia')); assert.match(h, /Sem dado/); assert.match(h, /<optgroup label="Região Metropolitana de Goiânia">/)
+  assert.match(await (await get('/regiao/goiania.csv')).text(), /5208707;Goiânia/)
+  assert.equal((await get('/regiao/nada')).status, 404); assert.equal((await get('/regiao/entorno-df?ordem=constructor')).status, 200)
+})
+
+const K = await import('../src/calculo.js')
+const F = (rec, des, x = {}) => ({ TotalReceitasRPPS: rec, TotalDasDespesasRPPS: des, DespesasPrevidenciariasExcetoIntraOrcamentariasAposentadorias: des, RREO4ResultadoRPPS: rec - des, ...x })
+const P = (ano, bimestre, capitalizacao, reparticao = null) => ({ ano, bimestre, capitalizacao, reparticao, url: 'https://x.test' })
+test('indicadores: soma, cobertura, ausência e despesa incompleta', () => {
+  const i = K.indicadores(P(2026, 5, F(66455213124, 62757649997), F(13543286395, 58943279538)))
+  assert.equal(i.receitas, 79998499519); assert.equal(i.resultado, 79998499519 - 121700929535); assert.equal(i.cobertura.toFixed(1), '65.7'); assert.equal(i.confere, true); assert.equal(i.parcial, true)
+  const s = K.indicadores(P(2026, 5, { TotalReceitasRPPS: 100, TotalDasDespesasRPPS: 10 })); assert.equal(s.semBeneficio, true); assert.equal(s.resultado, null); assert.equal(s.cobertura, null)
+  assert.equal(K.indicadores(P(2026, 5, { TotalReceitasRPPS: 100 })).despesas, null); assert.equal(K.indicadores(null), null)
+  assert.equal(K.indicadores(P(2026, 6, F(10, 20, { RREO4ResultadoRPPS: 5000 }))).confere, false)
+})
+test('só compara períodos equivalentes', () => {
+  const ps = K.periodos({ dados: { periodos: [P(2025, 6, F(9, 9)), P(2026, 5, F(3, 2)), P(2025, 5, F(2, 2)), P(2024, 6, F(1, 1))] } })
+  assert.equal(K.chave(ps[0]), '2026-5'); assert.equal(K.chave(K.equivalente(ps, ps[0])), '2025-5'); assert.deepEqual(K.serieEquivalente(ps, ps[0]).map(K.chave), ['2025-5', '2026-5'])
+  assert.equal(K.variacao(3, 2), 50); assert.equal(K.variacao(3, 0), null)
+  assert.equal(K.chave(K.periodoComum([ps, [P(2025, 6, {})]])), '2025-6'); assert.equal(K.periodoComum([ps, []]), null)
+})
+test('variação não usa ano incompleto como base', async () => {
+  const g = async (antes) => { db.prepare("INSERT OR REPLACE INTO blocos (ibge,chave,dados,consultado) VALUES (5208707,'rreo',?,?)").run(JSON.stringify({ periodos: [P(2026, 5, F(300, 200)), P(2025, 5, antes)] }), new Date().toISOString()); return (await get('/m/5208707')).text() }
+  db.prepare("INSERT OR REPLACE INTO blocos (ibge,chave,dados,consultado) VALUES (5208707,'rreo',?,?)").run(JSON.stringify({ periodos: [{ ...P(2021, 6, { TotalDasDespesasRPPS: 5, DespesasPrevidenciariasExcetoIntraOrcamentariasAposentadorias: 5 }), adminReceitas: 12345 }] }), new Date().toISOString())
+  const x = await (await get('/m/5208707')).text(); assert.match(x, /mais recente deste município no Tesouro é de 2021/); assert.match(x, /R\$\s123,45<\/strong> como receita da administração/)
+  assert.doesNotMatch(await g({ TotalReceitasRPPS: 100 }), /Alta de/); assert.match(await g(F(100, 100)), /Alta de 200,0%/)
+})
+test('situação do dado e valor abreviado', () => {
+  const agora = Date.now(), h = (n) => new Date(agora - n * 36e5).toISOString()
+  assert.equal(K.situacao(undefined), 'pendente'); assert.equal(K.situacao({ erro: 'x' }), 'indisponivel'); assert.equal(K.situacao({ consultado: h(1), dados: { a: 1 }, erro: 'x' }), 'mantido')
+  assert.equal(K.situacao({ consultado: h(60), dados: { a: 1 } }), 'desatualizado'); assert.equal(K.situacao({ consultado: h(1), dados: null }), 'vazio'); assert.equal(K.situacao({ consultado: h(1), dados: { a: 1 } }), 'atualizado')
+  assert.equal(K.curto(-41702430016), '-R$ 417 mi'); assert.equal(K.curto(121700929535), 'R$ 1,22 bi'); assert.equal(K.curto(null), 'Não informado')
+})
+test('painéis, exportação igual ao filtro, comparador e relatório', async () => {
+  const pe = [P(2026, 5, F(30000, 20000), F(10000, 50000)), P(2025, 5, F(20000, 10000)), P(2025, 6, F(25000, 15000))]
+  db.prepare("INSERT OR REPLACE INTO blocos (ibge,chave,dados,url,consultado) VALUES (5201405,'rreo',?,'https://x.test',?)").run(JSON.stringify({ periodos: pe }), new Date().toISOString())
+  const t = async (u) => { const r = await get(u); assert.equal(r.status, 200, u); return r.text() }
+  const h = await t('/m/5201405'); assert.match(h, /-R\$ 300,00/); assert.match(h, /Receitas cobrem 57,1%/); assert.match(h, /Alta de 100,0% sobre jan a out\/2025/); assert.match(h, /Sem dado/)
+  const f = await t('/m/5201405/financeiro?fundo=capitalizacao'); assert.match(f, /Período parcial/); assert.doesNotMatch(f, /R\$\s500,00/)
+  const csv = await t('/m/5201405/financeiro.csv?periodo=2026-5&fundo=reparticao'); assert.match(csv, /repartição/); assert.doesNotMatch(csv, /capitalização|;6;/)
+  assert.match(await t('/m/5201405/financeiro?periodo=2025-6'), /ano de 2025/)
+  const c = await t('/comparar?m=5201405&m=5208707'); assert.match(c, /Receitas e despesas, janeiro a outubro de 2026/)
+  assert.match(await t('/comparar?m=5201405'), /57,1%/); await t('/comparar?m=x&m=5201405&m=5201405'); await t('/comparar')
+  for (const u of ['investimentos', 'relatorio', 'fontes', 'investimentos.csv', 'investimentos.json', 'financeiro.json']) await t('/m/5201405/' + u)
+  await t('/glossario'); assert.equal((await (await get('/saude/coletas')).json()).municipios, 2)
+  insere('contratos_reais', { ibge: 5201405, controle: 'c1', tipo: 'Contrato', orgao: 'o', unidade: 'u', numero: '1', objeto: 'a', contratado: 'Barata', cnpj: '11222333000144', assinatura: '2026-01-01', inicio: '2026-01-01', fim: '2099-01-01', valor: 100000, link: 'https://x.test', publicado: '2026-01-01' })
+  insere('contratos_reais', { ibge: 5201405, controle: 'c2', tipo: 'Empenho', orgao: 'o', unidade: 'u', numero: '2', objeto: 'b', contratado: 'Cara', cnpj: '', assinatura: '2025-01-01', inicio: '2025-01-01', fim: '2025-02-01', valor: 900000, link: 'https://x.test', publicado: '2025-01-01' })
+  for (const [q, sim, nao] of [['min=5000', 'Cara', 'Barata'], ['max=5000', 'Barata', 'Cara'], ['vigencia=encerrados', 'Cara', 'Barata'], ['vigencia=vigentes', 'Barata', 'Cara'], ['tipo=Empenho', 'Cara', 'Barata'], ['q=11.222.333/0001-44', 'Barata', 'Cara']]) for (const ext of ['', '.csv', '.json']) { const x = await t(`/m/5201405/contratos${ext}?${q}`); assert.ok(x.includes(sim) && !x.includes('>' + nao + '<') && !x.includes(';' + nao + ';') && !x.includes(`"${nao}"`), q + ext) }
+  const o = await t('/m/5201405/contratos?ordem=valor'); assert.ok(o.indexOf('>Cara') < o.indexOf('>Barata')); await t('/m/5201405/contratos?ordem=constructor&min=x&pagina=99')
 })

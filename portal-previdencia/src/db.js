@@ -97,6 +97,11 @@ CREATE TABLE IF NOT EXISTS contratos_reais (
 CREATE TABLE IF NOT EXISTS lotes_pncp (
   ibge INTEGER NOT NULL, cnpj TEXT NOT NULL, de TEXT NOT NULL, ate TEXT NOT NULL, consultado TEXT, erro TEXT,
   PRIMARY KEY (cnpj, de));
+-- Registro de cada consulta às fontes, para acompanhar falhas e demora.
+CREATE TABLE IF NOT EXISTS execucoes (
+  id INTEGER PRIMARY KEY, ibge INTEGER NOT NULL, fonte TEXT NOT NULL, item TEXT NOT NULL, inicio TEXT NOT NULL,
+  duracao INTEGER NOT NULL, registros INTEGER, erro TEXT);
+CREATE INDEX IF NOT EXISTS i_exec ON execucoes (ibge, id);
 CREATE INDEX IF NOT EXISTS i_creais ON contratos_reais (ibge, assinatura);
 CREATE INDEX IF NOT EXISTS i_lanc ON lancamentos (fundo_id, tipo, data);
 CREATE INDEX IF NOT EXISTS i_folha ON folha (fundo_id, competencia);

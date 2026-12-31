@@ -16,3 +16,15 @@ document.querySelectorAll('[data-contraste]').forEach((b) => {
 })
 raiz.classList.add('js')
 document.querySelectorAll('select[data-envia]').forEach((s) => s.addEventListener('change', () => s.form.submit()))
+document.querySelectorAll('[data-imprime]').forEach((b) => b.addEventListener('click', () => window.print()))
+// Valor de cada barra ou ponto ao passar o mouse. Os mesmos valores estão nas tabelas da página.
+const dica = document.createElement('div'); dica.className = 'dica'; dica.hidden = true; document.body.append(dica)
+document.querySelectorAll('.grafico').forEach((g) => {
+  g.addEventListener('pointermove', (e) => {
+    const t = e.target.closest('[data-dica]'); dica.hidden = !t; if (!t) return
+    dica.textContent = t.dataset.dica
+    dica.style.left = Math.min(e.clientX + 14, innerWidth - dica.offsetWidth - 8) + 'px'; dica.style.top = e.clientY - 40 + 'px'
+  })
+  g.addEventListener('pointerleave', () => { dica.hidden = true })
+})
+document.querySelectorAll('.seletor nav').forEach((n) => { const a = n.querySelector('[aria-current]'), u = n.querySelector('ul'); if (a && u.scrollWidth > u.clientWidth) u.scrollLeft = a.offsetLeft - 20 })

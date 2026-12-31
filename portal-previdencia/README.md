@@ -42,7 +42,13 @@ A página inicial (`/`) mostra dados reais de municípios, sem nada fictício. C
 - Ministério da Previdência (CADPREV): certificado de regularidade, carteira de investimentos, alíquotas, leis e órgãos
 - PNCP: contratos dos órgãos do município
 
-Qualquer município pode ser adicionado na página. `dados-reais/inicial.json` guarda uma cópia dos dados oficiais, com a hora de cada consulta, para o site não abrir vazio depois de reiniciar. Para refazê-la: `npm run copia-dados`.
+Qualquer município pode ser adicionado na página. `dados-reais/inicial.json.gz` guarda uma cópia dos dados oficiais, com a hora de cada consulta, para o site não abrir vazio depois de reiniciar. Para refazê-la: `npm run copia-dados`.
+
+## Painéis e cálculos
+
+`src/calculo.js` tem todos os indicadores, com testes. `src/graficos.js` desenha os gráficos em SVG no servidor. `src/reais.js` tem as telas: visão geral, financeiro, investimentos, contratos, comparar, regiões, relatório, fontes e glossário. `/saude/coletas` mostra falhas e duração das consultas das últimas 24 horas.
+
+Fora desta versão: assistente de IA, alertas por e-mail, rentabilidade e meta atuarial (sem fonte pública que permita comparar) e concentração por instituição financeira.
 
 ## Colocar no ar
 

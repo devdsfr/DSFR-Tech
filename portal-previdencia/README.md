@@ -34,7 +34,15 @@ Em produção, comece com um banco vazio, sem rodar `npm run demo`.
 
 Preencha o CNPJ em "Dados do fundo". O sistema consulta o PNCP ao ligar e a cada 6 horas, e traz os contratos publicados no ano atual e no anterior. Se o PNCP falhar, os dados já recebidos ficam no site e a consulta se repete em 15 minutos. O CPF de fornecedor pessoa física não é guardado.
 
-Na demonstração, o IPÊPREV mostra contratos reais de Santo Antônio do Descoberto/GO, com aviso de que o portal não pertence ao município.
+## Dados reais por município
+
+A página inicial (`/`) mostra dados reais de municípios, sem nada fictício. Cada bloco traz a fonte, a hora da consulta e o link da consulta oficial:
+
+- Tesouro Nacional (SICONFI): receitas e despesas previdenciárias, no Anexo 4 do RREO
+- Ministério da Previdência (CADPREV): certificado de regularidade, carteira de investimentos, alíquotas, leis e órgãos
+- PNCP: contratos dos órgãos do município
+
+Qualquer município pode ser adicionado na página. `dados-reais/inicial.json` guarda uma cópia dos dados oficiais, com a hora de cada consulta, para o site não abrir vazio depois de reiniciar. Para refazê-la: `npm run copia-dados`.
 
 ## Colocar no ar
 
@@ -57,7 +65,7 @@ O `render.yaml`, na raiz do repositório, publica esta pasta no plano gratuito. 
 
 ## Regras do Pró-Gestão
 
-Ficam em `src/progestao.js`, com base no Manual versão 4.1, de 13/04/2026. O painel é uma autoavaliação: o nível de cada ação é informado pelo fundo, conforme o Manual.
+Ficam em `src/progestao.js`, com base no Manual versão 4.2 (setembro de 2026). O painel é uma autoavaliação: o nível de cada ação é informado pelo fundo, conforme o Manual.
 
 ## Testes
 

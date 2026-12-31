@@ -14,3 +14,5 @@ document.querySelectorAll('[data-contraste]').forEach((b) => {
   b.setAttribute('aria-pressed', raiz.classList.contains('contraste'))
   b.addEventListener('click', () => { const l = raiz.classList.toggle('contraste'); poe('contraste', l ? '1' : '0'); b.setAttribute('aria-pressed', l) })
 })
+raiz.classList.add('js')
+document.querySelectorAll('select[data-envia]').forEach((s) => s.addEventListener('change', () => s.form.submit()))

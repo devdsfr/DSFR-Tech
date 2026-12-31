@@ -2,7 +2,7 @@ import { html, bruto } from './html.js'
 import { todos } from './db.js'
 import { PAPEIS } from './auth.js'
 
-const cabeca = (titulo, extra = '') => html`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titulo}</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/_/base.css">${extra}<script src="/_/app.js" defer></script></head>`
+export const cabeca = (titulo, extra = '') => html`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${titulo}</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/_/base.css">${extra}<script src="/_/app.js" defer></script></head>`
 
 export const simples = (titulo, corpo) => html`${cabeca(titulo)}<body><main class="simples"><h1>${titulo}</h1>${corpo}</main></body></html>`
 

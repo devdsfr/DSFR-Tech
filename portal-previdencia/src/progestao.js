@@ -1,8 +1,8 @@
 import { somaDias, somaMeses } from './html.js'
 
-// Fonte: Manual do Pró-Gestão RPPS, versão 4.1, de 13/04/2026 (Portaria SRPC/MPS nº 637/2026).
+// Fonte: Manual do Pró-Gestão RPPS, versão 4.2 (Portaria SRPC/MPS nº 1.332/2026, DOU de 08/09/2026).
 // Quando sair uma versão nova do Manual, revise este arquivo.
-export const VERSAO_MANUAL = '4.1, de 13 de abril de 2026'
+export const VERSAO_MANUAL = '4.2, de setembro de 2026'
 export const ROMANO = ['', 'I', 'II', 'III', 'IV']
 const a = (codigo, nome, essencial = false) => ({ codigo, nome, essencial })
 export const DIMENSOES = [

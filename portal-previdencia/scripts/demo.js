@@ -24,12 +24,11 @@ const dia = hoje(), ano = +dia.slice(0, 4), fimMes = (n) => { const d = somaMese
 if (process.env.DEMO_SENHA && process.env.DEMO_SENHA.length < 12) throw new Error('DEMO_SENHA precisa de pelo menos 12 caracteres.')
 const senha = process.env.DEMO_SENHA || senhaAleatoria(), hash = await geraHash(senha)
 const FUNDOS = [
-  { slug: 'ipeprev', sigla: 'IPÊPREV', nome: 'Fundo de Previdência dos Servidores de Vale do Ipê', municipio: 'Vale do Ipê', uf: 'GO', cor: '#3a2a6d', destaque: '#f4bd19', nivel_meta: 2, nivel_certificado: 1, pncp_cnpj: '00097857000171', esc: 1, dom: 'ipeprev.example' },
+  { slug: 'ipeprev', sigla: 'IPÊPREV', nome: 'Fundo de Previdência dos Servidores de Vale do Ipê', municipio: 'Vale do Ipê', uf: 'GO', cor: '#3a2a6d', destaque: '#f4bd19', nivel_meta: 2, nivel_certificado: 1, esc: 1, dom: 'ipeprev.example' },
   { slug: 'garcasprev', sigla: 'GARÇASPREV', nome: 'Instituto de Previdência de Porto das Garças', municipio: 'Porto das Garças', uf: 'TO', cor: '#0b5563', destaque: '#ff9b71', nivel_meta: 1, nivel_certificado: 0, esc: 0.4, dom: 'garcasprev.example' },
 ]
 const SEM = ['Documento de demonstração, sem valor legal.']
 transacao(() => {
-  // O IPÊPREV mostra, em seção identificada, os contratos reais de Santo Antônio do Descoberto/GO.
   for (const { esc, dom, ...F } of FUNDOS) {
     const id = insere('fundos', { ...F, demo: 1, cnpj: '00.000.000/0000-00', telefone: '(00) 0000-0000', email: `contato@${dom}`, endereco: `Rua das Acácias, 100, Centro, ${F.municipio}/${F.uf}`, horario: 'Segunda a sexta, das 8h às 17h' })
     const add = (t, d) => insere(t, { fundo_id: id, ...d })

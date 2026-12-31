@@ -12,6 +12,7 @@
     "dev": "node --disable-warning=ExperimentalWarning --watch src/server.js",
     "start:demo": "npm run demo && npm start",
     "demo": "node --disable-warning=ExperimentalWarning scripts/demo.js",
+    "copia-dados": "node --disable-warning=ExperimentalWarning scripts/copia-dados.js",
     "novo-fundo": "node --disable-warning=ExperimentalWarning scripts/novo-fundo.js",
     "test": "node --disable-warning=ExperimentalWarning --test"
   },

@@ -6,6 +6,7 @@ import { html, contraste, legivel } from './html.js'
 import { publico } from './publico.js'
 import { admin } from './admin.js'
 import { simples } from './layout.js'
+import { dadosReais } from './reais.js'
 
 export function criaApp() {
   const app = express()
@@ -49,13 +50,13 @@ export function criaApp() {
     }
     req.fundo = f || null
     if (!f || f.demo) res.set('X-Robots-Tag', 'noindex') // demonstração não deve aparecer no Google
-    if (f || req.path !== '/') return next()
+    if (f || req.path !== '/portais') return f ? next() : dadosReais(req, res, next)
     const fs = todos('SELECT * FROM fundos ORDER BY nome')
     res.send(String(simples('Portais de previdência', fs.length
       ? html`<p>Escolha o fundo que você quer visitar.</p><ul class="fundos">${fs.map((x) => html`<li><a href="/${x.slug}/"><strong>${x.sigla}</strong><span>${x.nome}, ${x.municipio}/${x.uf}</span></a></li>`)}</ul>`
       : html`<p>Nenhum fundo cadastrado. No terminal, rode <code>npm run demo</code> para carregar os exemplos ou <code>npm run novo-fundo</code> para cadastrar um.</p>`)))
   })
-  app.use((req, res, next) => req.fundo ? next() : res.status(404).send(String(simples('Página não encontrada', html`<p><a href="/">Ver os portais disponíveis</a></p>`))))
+  app.use((req, res, next) => req.fundo ? next() : res.status(404).send(String(simples('Página não encontrada', html`<p><a href="/">Ir para o início</a></p>`))))
 
   app.get('/tema.css', (req, res) => {
     const c = legivel(req.fundo.cor), d = req.fundo.destaque

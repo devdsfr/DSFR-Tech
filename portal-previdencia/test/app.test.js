@@ -166,3 +166,52 @@ test('PNCP: grava, atualiza, não guarda CPF e não apaga nada quando falha', as
   assert.match(h, /Dados reais de MUNICIPIO X/); assert.doesNotMatch(h, /valores são fictícios|Empresa <b>/)
   assert.match(await (await get('/um/transparencia')).text(), /Últimos contratos publicados no PNCP/)
 })
+
+/* ---------- Dados reais ---------- */
+const M = await import('../src/municipios.js')
+test('leitura das respostas oficiais', () => {
+  assert.equal(M.leCRP([{ nr_crp: '1', dt_emissao: '10/12/2026', dt_validade: '08/06/2027' }, { nr_crp: '2', dt_emissao: '08/09/2026', dt_validade: '07/03/2027' }]).numero, '1')
+  assert.equal(M.leCRP([]), null)
+  const c = M.leCarteira([{ dt_ano: 2026, dt_mes_bimestre: 9, vl_total_atual: '5' }, { dt_ano: 2026, dt_mes_bimestre: 10, no_segmento: 'A', vl_total_atual: '10.10' }, { dt_ano: 2026, dt_mes_bimestre: 10, no_segmento: 'A', vl_total_atual: '0.20' }])
+  assert.deepEqual(c, { ref: '2026-10', total: 1030, segmentos: [{ nome: 'A', valor: 1030 }] })
+  assert.deepEqual(M.leAliquotas([{ id_vigente: 'NÃO VIGENTE' }]), [])
+  assert.deepEqual(M.leOrgaos([{ nr_cnpj_orgao: 97857000171, no_orgao: 'P' }, { nr_cnpj_orgao: 97857000171, no_orgao: 'Q' }]), [{ cnpj: '00097857000171', nome: 'P' }])
+  const r = M.leRREO([{ exercicio: 2026, periodo: 5, cod_conta: 'TotalReceitasRPPSPrevidenciario', coluna: 'RECEITAS REALIZADAS ATÉ O BIMESTRE (b)', valor: 1.5 }, { cod_conta: 'TotalReceitasRPPSPrevidenciario', coluna: 'PREVISÃO ATUALIZADA (a)', valor: 9 }, { cod_conta: 'TotalDasDespesasRPPSPrevidenciario', coluna: 'DESPESAS LIQUIDADAS ATÉ O BIMESTRE (e)', valor: 1 }, { cod_conta: 'TotalDasDespesasRPPSPrevidenciario', coluna: 'DESPESAS PAGAS ATÉ O BIMESTRE (f)', valor: 7 }])
+  assert.deepEqual(r, { ano: 2026, bimestre: 5, capitalizacao: { TotalReceitasRPPS: 150, TotalDasDespesasRPPS: 100 }, reparticao: null })
+})
+test('busca de município ignora acento', () => {
+  assert.equal(M.procura('goiania')[0].ibge, 5208707); assert.equal(M.procura('santo antonio do descoberto')[0].ibge, 5219753); assert.deepEqual(M.procura('xyzxyz'), [])
+})
+test('coleta por município: fontes, divisão de período, falha preserva dados', async () => {
+  const ano = new Date().getFullYear(), pedidos = []
+  let cair = false
+  const busca = async (u) => {
+    const url = new URL(u), q = url.searchParams; pedidos.push(u)
+    if (cair) return new Response('x', { status: 500 })
+    if (url.pathname.endsWith('RPPS_CRP')) return Response.json({ data: [{ nr_crp: 'C1', ds_situacao: 'JUDICIAL', dt_emissao: '01/01/2020', dt_validade: '01/07/2020' }] })
+    if (url.pathname.endsWith('DIPR')) return Response.json({ data: [{ nr_cnpj_orgao: 8948407000157, no_orgao: 'INSTITUTO DE PREVIDÊNCIA' }] })
+    if (url.host.includes('cadprev') || url.host.includes('trabalho')) return Response.json({ data: [] })
+    if (url.host.includes('tesouro')) return Response.json({ items: q.get('an_exercicio') === String(ano - 1) ? [{ exercicio: ano - 1, periodo: 6, cod_conta: 'TotalReceitasRPPSPrevidenciario', coluna: 'RECEITAS REALIZADAS ATÉ O BIMESTRE (b)', valor: 10 }] : [] })
+    const [de, ate] = [q.get('dataInicial'), q.get('dataFinal')]
+    if (de.endsWith('0101') && ate.slice(4, 6) > '03') return new Response('x', { status: 500 }) // semestre falha, trimestre funciona
+    if (q.get('cnpjOrgao') !== '08948407000157' || de !== `${ano}0101`) return new Response(null, { status: 204 })
+    return Response.json({ totalPaginas: 1, data: [{ numeroControlePNCP: `08948407000157-2-000001/${ano}`, anoContrato: ano, numeroContratoEmpenho: '7', orgaoEntidade: { razaoSocial: 'GOIANIAPREV' }, unidadeOrgao: { nomeUnidade: 'Sede' }, tipoContrato: { nome: 'Empenho' }, tipoPessoa: 'PF', niFornecedor: '12345678901', nomeRazaoSocialFornecedor: 'Fulana <i> 12345678901', objetoContrato: 'Obj 123.456.789-01', valorGlobal: 3, dataAssinatura: `${ano}-01-05`, dataPublicacaoPncp: `${ano}-01-06T00:00:00` }] })
+  }
+  M.inclui(5208707, { coletar: false })
+  assert.match(await (await get('/m/5208707')).text(), /Ainda não consultado/)
+  await M.coleta(5208707, { busca, pausa: 1 })
+  const c = todos('SELECT * FROM contratos_reais'); assert.equal(c.length, 1); assert.equal(c[0].previdencia, 1); assert.equal(c[0].cnpj, '')
+  assert.ok(pedidos.some((u) => u.includes(`dataFinal=${ano}0331`)))
+  const h = await (await get('/m/5208707')).text()
+  assert.match(h, /Vencido/); assert.match(h, /decisão judicial/); assert.match(h, /nr_cnpj_entidade=01612092000123/); assert.match(h, /Fulana &lt;i&gt;/); assert.doesNotMatch(h, /12345678901|123\.456\.789-01/)
+  cair = true; assert.ok((await M.coleta(5208707, { busca, pausa: 1 })).length)
+  assert.equal(todos('SELECT * FROM contratos_reais').length, 1); assert.match(await (await get('/m/5208707')).text(), /última consulta que funcionou/)
+  assert.match(await (await get('/m/5208707/contratos.csv?previdencia=1')).text(), /Fulana/)
+  for (const u of ['/m/5208707/contratos?q=obj&ano=' + ano, '/m/5208707/fontes', '/m/adicionar?q=anapolis']) assert.equal((await get(u)).status, 200, u)
+})
+test('município não incluído, inválido e envio externo', async () => {
+  assert.equal((await get('/m/5219753')).status, 404); assert.equal((await get('/m/1234567')).status, 404)
+  assert.equal((await get('/')).headers.get('location'), '/m/5208707'); assert.equal((await get('/portais')).status, 200)
+  assert.equal((await post('/m/adicionar', { ibge: '5219753' }, null, { origin: 'https://mal.test' })).status, 403)
+  assert.equal((await post('/m/adicionar', { ibge: '99' })).status, 400)
+})

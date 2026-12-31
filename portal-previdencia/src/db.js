@@ -82,6 +82,22 @@ CREATE TABLE IF NOT EXISTS contratos_pncp (
   orgao TEXT NOT NULL, unidade TEXT NOT NULL, numero TEXT NOT NULL, objeto TEXT NOT NULL, contratado TEXT NOT NULL,
   cnpj TEXT, assinatura TEXT NOT NULL, inicio TEXT, fim TEXT, valor INTEGER NOT NULL, link TEXT NOT NULL,
   publicado TEXT NOT NULL, UNIQUE (fundo_id, controle));
+-- Dados reais por município. Cada bloco guarda a consulta feita e a hora, para a fonte ser conferida.
+CREATE TABLE IF NOT EXISTS municipios (
+  ibge INTEGER PRIMARY KEY, nome TEXT NOT NULL, uf TEXT NOT NULL, cnpj TEXT NOT NULL, populacao INTEGER,
+  incluido TEXT NOT NULL, concluido TEXT);
+CREATE TABLE IF NOT EXISTS blocos (
+  ibge INTEGER NOT NULL REFERENCES municipios(ibge), chave TEXT NOT NULL, dados TEXT, url TEXT, consultado TEXT, erro TEXT,
+  PRIMARY KEY (ibge, chave));
+CREATE TABLE IF NOT EXISTS contratos_reais (
+  id INTEGER PRIMARY KEY, ibge INTEGER NOT NULL REFERENCES municipios(ibge), controle TEXT NOT NULL UNIQUE, tipo TEXT,
+  orgao TEXT NOT NULL, unidade TEXT NOT NULL, numero TEXT NOT NULL, objeto TEXT NOT NULL, contratado TEXT NOT NULL,
+  cnpj TEXT, assinatura TEXT NOT NULL, inicio TEXT, fim TEXT, valor INTEGER NOT NULL, link TEXT NOT NULL,
+  publicado TEXT NOT NULL, previdencia INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS lotes_pncp (
+  ibge INTEGER NOT NULL, cnpj TEXT NOT NULL, de TEXT NOT NULL, ate TEXT NOT NULL, consultado TEXT, erro TEXT,
+  PRIMARY KEY (cnpj, de));
+CREATE INDEX IF NOT EXISTS i_creais ON contratos_reais (ibge, assinatura);
 CREATE INDEX IF NOT EXISTS i_lanc ON lancamentos (fundo_id, tipo, data);
 CREATE INDEX IF NOT EXISTS i_folha ON folha (fundo_id, competencia);
 CREATE INDEX IF NOT EXISTS i_docs ON documentos (fundo_id, item, referencia);

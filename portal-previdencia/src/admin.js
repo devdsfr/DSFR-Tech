@@ -85,7 +85,7 @@ const FUNDO = [['nome', 'Nome completo', 'texto', OB], ['sigla', 'Sigla', 'texto
   ['cor', 'Cor principal', 'cor', OB], ['destaque', 'Cor de destaque', 'cor', OB],
   ['nivel_meta', 'Meta no Pró-Gestão', 'sel', { obrig: true, opcoes: () => [1, 2, 3, 4].map((n) => [String(n), 'Nível ' + ROMANO[n]]) }],
   ['nivel_certificado', 'Certificação atual', 'sel', { obrig: true, opcoes: () => [['0', 'Sem certificação'], ...[1, 2, 3, 4].map((n) => [String(n), 'Nível ' + ROMANO[n]])] }],
-  ['isp', 'Nota no ISP-RPPS', 'sel', { opcoes: () => [['A', 'A'], ['B', 'B']], dica: 'Só preencha se for A ou B e se a regra transitória do Manual 4.1, que reduz o mínimo de ações, ainda valer para o fundo.' }]]
+  ['isp', 'Nota no ISP-RPPS', 'sel', { opcoes: () => [['A', 'A'], ['B', 'B']], dica: 'Só preencha se for A ou B e se a regra transitória do Manual 4.2 valer para o fundo. Ela reduz o mínimo de ações até 14/04/2027, na primeira certificação ou em uma única mudança de nível.' }]]
 
 function le(campos, b, f) {
   const v = {}, erros = []

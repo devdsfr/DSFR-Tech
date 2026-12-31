@@ -87,6 +87,8 @@ const TABELAS = {
     cols: [['data', 'Data', 'd'], ['categoria', 'Categoria'], ['descricao', 'Descrição'], ['favorecido', 'Favorecido'], ['documento', 'Empenho'], ['valor', 'Valor', 'v']] },
   contratos: { nome: 'Contratos', de: 'contratos WHERE', data: 'inicio', busca: ['numero', 'objeto', 'contratado', 'modalidade'],
     cols: [['numero', 'Número'], ['objeto', 'Objeto'], ['contratado', 'Contratado'], ['cnpj', 'CNPJ'], ['modalidade', 'Modalidade'], ['inicio', 'Início', 'd'], ['fim', 'Fim', 'd'], ['valor', 'Valor', 'v']] },
+  pncp: { nome: 'Contratos no PNCP', de: 'contratos_pncp WHERE', data: 'assinatura', busca: ['numero', 'objeto', 'contratado', 'unidade'],
+    cols: [['numero', 'Número'], ['objeto', 'Objeto'], ['contratado', 'Contratado'], ['cnpj', 'CNPJ'], ['unidade', 'Unidade'], ['assinatura', 'Assinatura', 'd'], ['fim', 'Fim', 'd'], ['valor', 'Valor', 'v']] },
   folha: { nome: 'Folha de pagamento', de: 'folha WHERE', data: 'competencia', busca: ['nome', 'cargo', 'vinculo'],
     cols: [['competencia', 'Mês', 'm'], ['nome', 'Nome'], ['cargo', 'Cargo'], ['vinculo', 'Situação'], ['bruto', 'Bruto', 'v'], ['descontos', 'Descontos', 'v']] },
 }
@@ -100,6 +102,14 @@ function consulta(req, tab) {
   return { T, onde, p, q, ano, mes }
 }
 
+const quando = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
+/** Avisos da seção do PNCP. Na demonstração, deixa claro que o órgão é real e não tem relação com o portal. */
+function sobrePncp(f) {
+  const o = um('SELECT orgao FROM contratos_pncp WHERE fundo_id=? LIMIT 1', f.id)?.orgao
+  return { orgao: o, atualizado: f.pncp_ok ? `Última atualização: ${quando.format(new Date(f.pncp_ok))}.` : 'A primeira atualização completa ainda não terminou.',
+    aviso: f.demo && o ? `Dados reais de ${o}, publicados no PNCP. Este portal é uma demonstração e não pertence a esse órgão.` : '' }
+}
+
 publico.get('/transparencia', (req, res) => {
   const f = req.fundo, u = req.base
   const ano = um('SELECT max(substr(data,1,4)) a FROM lancamentos WHERE fundo_id=?', f.id)?.a
@@ -110,12 +120,19 @@ publico.get('/transparencia', (req, res) => {
   const barra = (v, c) => html`<svg class="${c}" viewBox="0 0 100 10" preserveAspectRatio="none" aria-hidden="true"><rect width="${(v / max * 100).toFixed(1)}" height="10"/></svg>`
   const docs = Object.fromEntries(todos('SELECT item,max(referencia) r,count(*) n FROM documentos WHERE fundo_id=? AND publicado=1 GROUP BY item', f.id).map((x) => [x.item, x]))
   manda(req, res, 'Transparência', html`<h1>Transparência</h1><p class="abre">De onde vem o dinheiro da previdência municipal, para onde ele vai e quem decide.</p>
-<ul class="consultas">${Object.entries(TABELAS).map(([k, t]) => html`<li><a href="${u}/transparencia/${k}">${t.nome}</a></li>`)}</ul>
+<ul class="consultas">${Object.entries(TABELAS).filter(([k]) => k !== 'pncp' || f.pncp_cnpj).map(([k, t]) => html`<li><a href="${u}/transparencia/${k}">${t.nome}</a></li>`)}</ul>
 ${ano ? html`<h2>Entradas e saídas de ${ano}</h2><p>Entraram <strong>${reais(tot('receita'))}</strong> e saíram <strong>${reais(tot('despesa'))}</strong> até ${MESES[+meses.at(-1)[0] - 1]}.</p>
 <div class="rola"><table class="fluxo"><thead><tr><th>Mês</th><th class="n">Receitas</th><th class="n">Despesas</th><th><span class="oculto">Comparação</span></th></tr></thead><tbody>${meses.map(([k, v]) => html`<tr><th scope="row">${MESES[+k - 1]}</th><td class="n">${reais(v.receita)}</td><td class="n">${reais(v.despesa)}</td><td>${barra(v.receita, 'rec')}${barra(v.despesa, 'des')}</td></tr>`)}</tbody></table></div><p class="legenda"><span class="rec">Receitas</span><span class="des">Despesas</span></p>` : ''}
-<h2>Documentos de prestação de contas</h2><div class="rola"><table><thead><tr><th>Documento</th><th>Mais recente</th><th class="n">Publicados</th></tr></thead><tbody>${ITENS.filter((i) => f.nivel_meta >= i.desde || docs[i.id]).map((i) => html`<tr><td>${docs[i.id] ? html`<a href="${u}/documentos?item=${i.id}">${i.nome}</a>` : i.nome}</td><td>${docs[i.id] ? dataBR(docs[i.id].r) : 'Ainda não publicado'}</td><td class="n">${docs[i.id]?.n || 0}</td></tr>`)}</tbody></table></div>
+${blocoPncp(req)}<h2>Documentos de prestação de contas</h2><div class="rola"><table><thead><tr><th>Documento</th><th>Mais recente</th><th class="n">Publicados</th></tr></thead><tbody>${ITENS.filter((i) => f.nivel_meta >= i.desde || docs[i.id]).map((i) => html`<tr><td>${docs[i.id] ? html`<a href="${u}/documentos?item=${i.id}">${i.nome}</a>` : i.nome}</td><td>${docs[i.id] ? dataBR(docs[i.id].r) : 'Ainda não publicado'}</td><td class="n">${docs[i.id]?.n || 0}</td></tr>`)}</tbody></table></div>
 <p>Não encontrou o que procurava? <a href="${u}/ouvidoria?tipo=informacao">Peça a informação</a>.</p>`)
 })
+
+function blocoPncp(req) {
+  const f = req.fundo; if (!f.pncp_cnpj) return ''
+  const s = sobrePncp(f), ls = todos('SELECT * FROM contratos_pncp WHERE fundo_id=? ORDER BY assinatura DESC,id DESC LIMIT 5', f.id)
+  return html`<section class="pncp"><h2>Últimos contratos publicados no PNCP</h2>${s.aviso ? html`<p><strong>${s.aviso}</strong></p>` : ''}
+${ls.length ? html`<ul class="lista">${ls.map((c) => html`<li><a href="${c.link}">${c.contratado}, ${reais(c.valor)}</a><span>${c.objeto.length > 170 ? c.objeto.slice(0, 170).trimEnd() + '...' : c.objeto}</span><small>${c.unidade}. Assinado em ${dataBR(c.assinatura)}</small></li>`)}</ul><p><a href="${req.base}/transparencia/pncp">Todos os contratos do PNCP</a></p>` : html`<p>Os contratos aparecem aqui assim que a consulta ao PNCP terminar.</p>`}<p><small>${s.atualizado} O sistema consulta o PNCP sozinho.</small></p></section>`
+}
 
 publico.get('/transparencia/:tab.:ext', (req, res, next) => {
   const { tab, ext } = req.params
@@ -128,7 +145,8 @@ publico.get('/transparencia/:tab.:ext', (req, res, next) => {
 })
 publico.get('/transparencia/:tab', (req, res) => {
   const { tab } = req.params
-  if (!Object.hasOwn(TABELAS, tab)) return naoAchou(req, res)
+  if (!Object.hasOwn(TABELAS, tab) || (tab === 'pncp' && !req.fundo.pncp_cnpj)) return naoAchou(req, res)
+  const S = tab === 'pncp' ? sobrePncp(req.fundo) : null
   const { T, onde, p, q, ano, mes } = consulta(req, tab), POR = 50
   const vcol = tab === 'folha' ? 'bruto' : 'valor'
   const { n, s } = um(`SELECT count(*) n,sum(${vcol}) s FROM ${onde}`, ...p)
@@ -136,11 +154,11 @@ publico.get('/transparencia/:tab', (req, res) => {
   const ls = todos(`SELECT * FROM ${onde} ORDER BY ${T.data} DESC,id DESC LIMIT ${POR} OFFSET ${(pg - 1) * POR}`, ...p)
   const anos = todos(`SELECT DISTINCT substr(${T.data},1,4) a FROM ${T.de} fundo_id=? ORDER BY 1 DESC`, req.fundo.id)
   const qs = (x = {}) => new URLSearchParams(Object.entries({ ano, mes, q, ...x }).filter(([, v]) => v)).toString()
-  manda(req, res, T.nome, html`<p class="volta"><a href="${req.base}/transparencia">Transparência</a></p><h1>${T.nome}</h1>
+  manda(req, res, T.nome, html`<p class="volta"><a href="${req.base}/transparencia">Transparência</a></p><h1>${T.nome}</h1>${S ? html`<p>Contratos ${S.orgao ? `de ${S.orgao}` : ''} publicados no <a href="https://pncp.gov.br">Portal Nacional de Contratações Públicas</a>, consultados automaticamente. ${S.atualizado}</p><p><a href="?q=previd">Só os que citam previdência</a></p>` : ''}
 <form class="filtros"><label>Ano<select name="ano"><option value="">Todos</option>${anos.map(({ a }) => html`<option${a === ano ? bruto(' selected') : ''}>${a}</option>`)}</select></label><label>Mês<select name="mes"><option value="">Todos</option>${MESES.map((m, i) => { const v = String(i + 1).padStart(2, '0'); return html`<option value="${v}"${v === mes ? bruto(' selected') : ''}>${m}</option>` })}</select></label><label>Buscar<input name="q" value="${q}"></label><button>Filtrar</button></form>
 <p>${n} ${n === 1 ? 'registro' : 'registros'}, total de <strong>${reais(s)}</strong>${tab === 'folha' ? ' brutos' : ''}. Baixar: <a href="${req.base}/transparencia/${tab}.csv?${qs()}">planilha CSV</a> ou <a href="${req.base}/transparencia/${tab}.json?${qs()}">JSON</a>.</p>
 ${n ? html`<div class="rola"><table><thead><tr>${T.cols.map(([, c, t]) => html`<th class="${t === 'v' ? 'n' : ''}">${c}</th>`)}</tr></thead><tbody>${ls.map((l) => html`<tr>${T.cols.map(([c, , t]) => html`<td class="${t === 'v' ? 'n' : ''}">${c === 'numero' && /^https?:/.test(l.link || '') ? html`<a href="${l.link}">${l.numero}</a>` : mostra(l[c], t)}</td>`)}</tr>`)}</tbody></table></div>` : html`<p>Nada encontrado. Tente outro período ou limpe a busca.</p>`}
-${pags > 1 ? html`<nav class="paginas" aria-label="Páginas">${pg > 1 ? html`<a href="?${qs({ pagina: pg - 1 })}">Anterior</a>` : ''}<span>Página ${pg} de ${pags}</span>${pg < pags ? html`<a href="?${qs({ pagina: pg + 1 })}">Próxima</a>` : ''}</nav>` : ''}`)
+${pags > 1 ? html`<nav class="paginas" aria-label="Páginas">${pg > 1 ? html`<a href="?${qs({ pagina: pg - 1 })}">Anterior</a>` : ''}<span>Página ${pg} de ${pags}</span>${pg < pags ? html`<a href="?${qs({ pagina: pg + 1 })}">Próxima</a>` : ''}</nav>` : ''}`, { aviso: S?.aviso })
 })
 
 publico.get('/pro-gestao', (req, res) => {

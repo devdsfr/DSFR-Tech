@@ -30,6 +30,12 @@ A senha aparece uma vez. As páginas iniciais entram como rascunho: revise os te
 
 Em produção, comece com um banco vazio, sem rodar `npm run demo`.
 
+## Contratos do PNCP
+
+Preencha o CNPJ em "Dados do fundo". O sistema consulta o PNCP ao ligar e a cada 6 horas, e traz os contratos publicados no ano atual e no anterior. Se o PNCP falhar, os dados já recebidos ficam no site e a consulta se repete em 15 minutos. O CPF de fornecedor pessoa física não é guardado.
+
+Na demonstração, o IPÊPREV mostra contratos reais de Santo Antônio do Descoberto/GO, com aviso de que o portal não pertence ao município.
+
 ## Colocar no ar
 
 - Hospedagem com disco permanente: banco e arquivos ficam em `dados/` (ou em `DADOS_DIR`).

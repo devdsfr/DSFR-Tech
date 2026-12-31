@@ -147,3 +147,22 @@ test('transparência mostra os meses em ordem e o painel marca a página atual',
   assert.ok(h.indexOf('row">fevereiro') < h.indexOf('row">novembro')); assert.match(h, /até novembro/)
   assert.match(await (await get('/um/admin/contratos', 'um/admin')).text(), /admin\/contratos" aria-current/)
 })
+
+test('PNCP: grava, atualiza, não guarda CPF e não apaga nada quando falha', async () => {
+  const { sincroniza } = await import('../src/pncp.js')
+  const r = (n, o = {}) => ({ numeroControlePNCP: `00097857000171-2-00000${n}/2026`, anoContrato: 2026, numeroContratoEmpenho: String(n), orgaoEntidade: { razaoSocial: 'MUNICIPIO X' }, unidadeOrgao: { codigoUnidade: '16', nomeUnidade: 'FUNDO' }, tipoPessoa: 'PJ', niFornecedor: '1'.repeat(14), nomeRazaoSocialFornecedor: 'Empresa <b>', objetoContrato: 'Objeto', valorGlobal: 10.5, dataAssinatura: '2026-01-02', dataVigenciaInicio: '2026-01-02', dataVigenciaFim: '2026-12-31', dataPublicacaoPncp: `${new Date().getFullYear()}-01-01T00:00:00`, ...o })
+  const api = (regs) => async (u) => { const q = new URL(u).searchParams, atual = q.get('dataInicial') === `${new Date().getFullYear()}0101`; return new Response(JSON.stringify({ data: atual ? regs.slice(q.get('pagina') - 1, q.get('pagina')) : [], totalPaginas: atual ? regs.length : 0 })) }
+  const op = (busca) => ({ busca, pausa: 1 })
+  const linhas = () => todos('SELECT * FROM contratos_pncp WHERE fundo_id=? ORDER BY controle', A1)
+  assert.equal((await get('/um/transparencia/pncp')).status, 404)
+  db.prepare("UPDATE fundos SET pncp_cnpj='00097857000171',demo=1 WHERE id=?").run(A1)
+  await sincroniza(A1, op(api([r(1), r(2, { tipoPessoa: 'PF', niFornecedor: '12345678901' })])))
+  assert.equal(linhas().length, 2); assert.equal(linhas()[1].cnpj, ''); assert.equal(linhas()[0].valor, 1050); assert.match(linhas()[0].link, /\/2026\/1$/)
+  const erros = await sincroniza(A1, op(async () => new Response('x', { status: 500 })))
+  assert.ok(erros.length >= 3); assert.equal(linhas().length, 2)
+  await sincroniza(A1, op(api([r(1, { valorGlobal: 20 })])))
+  assert.equal(linhas().length, 1); assert.equal(linhas()[0].valor, 2000)
+  const h = await (await get('/um/transparencia/pncp')).text()
+  assert.match(h, /Dados reais de MUNICIPIO X/); assert.doesNotMatch(h, /valores são fictícios|Empresa <b>/)
+  assert.match(await (await get('/um/transparencia')).text(), /Últimos contratos publicados no PNCP/)
+})

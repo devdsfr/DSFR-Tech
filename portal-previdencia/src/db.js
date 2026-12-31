@@ -77,10 +77,21 @@ CREATE TABLE IF NOT EXISTS evidencias (
 CREATE TABLE IF NOT EXISTS auditoria (
   id INTEGER PRIMARY KEY, fundo_id INTEGER NOT NULL, usuario TEXT NOT NULL,
   quando TEXT NOT NULL, acao TEXT NOT NULL, detalhe TEXT);
+CREATE TABLE IF NOT EXISTS contratos_pncp (
+  id INTEGER PRIMARY KEY, fundo_id INTEGER NOT NULL REFERENCES fundos(id), controle TEXT NOT NULL,
+  orgao TEXT NOT NULL, unidade TEXT NOT NULL, numero TEXT NOT NULL, objeto TEXT NOT NULL, contratado TEXT NOT NULL,
+  cnpj TEXT, assinatura TEXT NOT NULL, inicio TEXT, fim TEXT, valor INTEGER NOT NULL, link TEXT NOT NULL,
+  publicado TEXT NOT NULL, UNIQUE (fundo_id, controle));
 CREATE INDEX IF NOT EXISTS i_lanc ON lancamentos (fundo_id, tipo, data);
 CREATE INDEX IF NOT EXISTS i_folha ON folha (fundo_id, competencia);
 CREATE INDEX IF NOT EXISTS i_docs ON documentos (fundo_id, item, referencia);
 `)
+
+// Colunas criadas depois da primeira versão: acrescenta em bancos que já existem.
+const temColuna = (t, c) => db.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)
+for (const [c, tipo] of [['pncp_cnpj', "TEXT NOT NULL DEFAULT ''"], ['pncp_unidade', "TEXT NOT NULL DEFAULT ''"], ['pncp_ok', 'TEXT'], ['pncp_erro', 'TEXT']]) {
+  if (!temColuna('fundos', c)) db.exec(`ALTER TABLE fundos ADD COLUMN ${c} ${tipo}`)
+}
 
 const cache = new Map()
 const st = (sql) => {

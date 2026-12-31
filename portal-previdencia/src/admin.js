@@ -6,6 +6,7 @@ import { entra, sai, usuarioDaSessao, opcoesCookie, limite, PAPEIS, geraHash, co
 import { DIMENSOES, ACOES, ITENS, OUTROS, NOME_ITEM, ROMANO, avalia, conferencia, VERSAO_MANUAL, TOLERANCIA } from './progestao.js'
 import { TIPOS, niveisDe } from './publico.js'
 import { recebe, guarda, apaga, ACEITA } from './upload.js'
+import { sincroniza } from './pncp.js'
 import { leCSV } from './csv.js'
 
 export const admin = Router()
@@ -46,6 +47,7 @@ admin.get('/', (req, res) => {
   for (const c of todos('SELECT * FROM contratos WHERE fundo_id=? AND fim BETWEEN ? AND ? ORDER BY fim', f.id, dia, em60)) add(['financeiro'], '/contratos/' + c.id, `Contrato ${c.numero} termina em ${dataBR(c.fim)}`)
   for (const m of todos('SELECT * FROM membros WHERE fundo_id=? AND (mandato_fim BETWEEN ? AND ? OR certificacao_fim BETWEEN ? AND ?)', f.id, dia, em60, dia, em60)) add(papeisDe('/membros'), '/membros/' + m.id, `${m.nome}: mandato ou certificação vence em até 60 dias`)
   for (const a of todos('SELECT * FROM acoes WHERE fundo_id=? AND nivel<? AND prazo<>\'\' AND prazo<?', f.id, f.nivel_meta, dia)) add(['controle'], '/pro-gestao/' + a.codigo, `Pró-Gestão ${a.codigo} passou do prazo (${dataBR(a.prazo)})`, true)
+  if (f.pncp_erro) add([], '/fundo', 'A busca de contratos no PNCP falhou na última tentativa. O sistema tenta de novo a cada 15 minutos')
   p.sort((a, b) => !!b.urgente - !!a.urgente)
   manda(req, res, 'Início', html`<h2>${p.length ? `${p.length} ${p.length === 1 ? 'pendência' : 'pendências'}` : 'Nenhuma pendência'}</h2>${p.length ? html`<ul class="pendencias">${p.map((x) => html`<li class="${x.urgente ? 'urgente' : ''}"><a href="${req.base}/admin${x.h}">${x.t}</a>${x.urgente ? html`<span>Urgente</span>` : ''}</li>`)}</ul>` : html`<p>Documentos, ouvidoria, contratos e Pró-Gestão estão em dia.</p>`}`)
 })
@@ -78,6 +80,8 @@ const CAD = {
     campos: [['nome', 'Nome', 'texto', OB], ['email', 'E-mail', 'email', OB], ['papel', 'Perfil', 'sel', { obrig: true, opcoes: () => Object.entries(PAPEIS) }], ['ativo', 'Pode entrar no painel', 'bool']] },
 }
 const FUNDO = [['nome', 'Nome completo', 'texto', OB], ['sigla', 'Sigla', 'texto', OB], ['municipio', 'Município', 'texto', OB], ['uf', 'UF', 'texto', OB], ['cnpj', 'CNPJ', 'texto'], ['telefone', 'Telefone', 'texto'], ['email', 'E-mail', 'email'], ['endereco', 'Endereço', 'texto'], ['horario', 'Horário de atendimento', 'texto'],
+  ['pncp_cnpj', 'CNPJ para buscar contratos no PNCP', 'cnpj', { dica: 'CNPJ do órgão que publica os contratos, em geral o do município. Vazio desliga a busca automática.' }],
+  ['pncp_unidade', 'Código da unidade no PNCP', 'texto', { dica: 'Opcional. Limita aos contratos do fundo. O código aparece antes do nome em "Unidade executora", na página do contrato.' }],
   ['cor', 'Cor principal', 'cor', OB], ['destaque', 'Cor de destaque', 'cor', OB],
   ['nivel_meta', 'Meta no Pró-Gestão', 'sel', { obrig: true, opcoes: () => [1, 2, 3, 4].map((n) => [String(n), 'Nível ' + ROMANO[n]]) }],
   ['nivel_certificado', 'Certificação atual', 'sel', { obrig: true, opcoes: () => [['0', 'Sem certificação'], ...[1, 2, 3, 4].map((n) => [String(n), 'Nível ' + ROMANO[n]])] }],
@@ -88,7 +92,7 @@ function le(campos, b, f) {
   for (const [k, r, t, o = {}] of campos) {
     const s = String(b?.[k] ?? '').trim()
     if (t === 'bool') { v[k] = b?.[k] ? 1 : 0; continue }
-    if (!s) { if (o.obrig) erros.push(`${r}: preencha este campo.`); v[k] = t === 'valor' || t === 'inteiro' ? 0 : ['data', 'hora', 'texto', 'area', 'email', 'url', 'sel'].includes(t) ? '' : null; continue }
+    if (!s) { if (o.obrig) erros.push(`${r}: preencha este campo.`); v[k] = t === 'valor' || t === 'inteiro' ? 0 : ['data', 'hora', 'texto', 'area', 'email', 'url', 'sel', 'cnpj'].includes(t) ? '' : null; continue }
     v[k] = s
     if (s.length > (t === 'area' ? 100000 : 500)) erros.push(`${r}: texto longo demais.`)
     if (t === 'data' && !dataValida(s)) erros.push(`${r}: data inválida.`)
@@ -98,6 +102,7 @@ function le(campos, b, f) {
     if (t === 'inteiro') { v[k] = Number(s); if (!Number.isInteger(v[k])) erros.push(`${r}: use um número inteiro.`) }
     if (t === 'email') { v[k] = s.toLowerCase(); if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s)) erros.push(`${r}: e-mail inválido.`) }
     if (t === 'url' && !/^https?:\/\//i.test(s)) erros.push(`${r}: comece com https://`)
+    if (t === 'cnpj') { v[k] = s.replace(/\D/g, ''); if (v[k].length !== 14) erros.push(`${r}: informe os 14 números.`) }
     if (t === 'cor' && !corValida(s)) erros.push(`${r}: cor inválida.`)
     if (t === 'sel' && !o.opcoes(f).some(([c]) => c === s)) erros.push(`${r}: escolha uma opção da lista.`)
   }
@@ -279,6 +284,11 @@ admin.post('/fundo', exige([]), (req, res) => {
   if (!erros.length) {
     const k = Object.keys(v)
     roda(`UPDATE fundos SET ${k.map((c) => c + '=?').join(',')} WHERE id=?`, ...k.map((c) => c.startsWith('nivel') ? Number(v[c]) : v[c]), req.fundo.id)
+    if (v.pncp_cnpj !== req.fundo.pncp_cnpj || v.pncp_unidade !== req.fundo.pncp_unidade) {
+      roda('DELETE FROM contratos_pncp WHERE fundo_id=?', req.fundo.id)
+      roda('UPDATE fundos SET pncp_ok=NULL,pncp_erro=NULL WHERE id=?', req.fundo.id)
+      sincroniza(req.fundo.id).catch((e) => console.error('PNCP:', e))
+    }
     audita(req.fundo.id, req.usuario.nome, 'Alterou os dados do fundo')
     return res.redirect(303, req.base + '/admin/fundo?ok=salvo')
   }

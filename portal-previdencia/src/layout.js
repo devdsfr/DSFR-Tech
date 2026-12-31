@@ -6,13 +6,13 @@ const cabeca = (titulo, extra = '') => html`<!doctype html><html lang="pt-BR"><h
 
 export const simples = (titulo, corpo) => html`${cabeca(titulo)}<body><main class="simples"><h1>${titulo}</h1>${corpo}</main></body></html>`
 
-export function site(req, titulo, corpo, { inicio = false, descricao = '' } = {}) {
+export function site(req, titulo, corpo, { inicio = false, descricao = '', aviso = '' } = {}) {
   const f = req.fundo, u = (p) => req.base + p
   const menu = [['/transparencia', 'Transparência'], ['/noticias', 'Notícias'], ['/colegiados', 'Conselhos'], ['/documentos', 'Documentos'], ['/pro-gestao', 'Pró-Gestão'], ['/ouvidoria', 'Ouvidoria']]
   const paginas = todos('SELECT slug,titulo FROM paginas WHERE fundo_id=? AND publicado=1 ORDER BY ordem,titulo', f.id)
   return html`${cabeca(inicio ? `${f.sigla}: ${f.nome}` : `${titulo} | ${f.sigla}`, html`<meta name="description" content="${descricao || `${f.nome}, ${f.municipio}/${f.uf}`}"><link rel="stylesheet" href="${u('/tema.css')}"><link rel="stylesheet" href="/_/site.css">`)}
 <body><a class="pular" href="#conteudo">Ir para o conteúdo</a>
-${f.demo ? html`<p class="demo">Portal de demonstração. O fundo, as pessoas e os valores são fictícios.</p>` : ''}
+${f.demo ? html`<p class="demo">${aviso || 'Portal de demonstração. O fundo, as pessoas e os valores são fictícios.'}</p>` : ''}
 <div class="utilidades"><div class="faixa"><a href="${u('/acessibilidade')}">Acessibilidade</a><button type="button" data-fonte="-1" aria-label="Diminuir o texto">A-</button><button type="button" data-fonte="1" aria-label="Aumentar o texto">A+</button><button type="button" data-contraste>Alto contraste</button></div></div>
 <header class="topo"><div class="faixa"><a class="marca" href="${u('/')}"><strong>${f.sigla}</strong><span>Previdência dos servidores<br>de ${f.municipio}</span></a>
 <form class="busca" action="${u('/busca')}" role="search"><label class="oculto" for="q">Buscar no site</label><input id="q" name="q" type="search" required placeholder="Buscar no site"><button>Buscar</button></form></div>

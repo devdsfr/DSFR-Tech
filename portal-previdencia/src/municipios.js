@@ -162,10 +162,10 @@ async function coletaContratos(m, op) {
 }
 
 const OP = { busca: fetch, pausa: 1500 }
-export async function coleta(ibge, op = OP) {
+export async function coleta(ibge, op = OP, { basica = true } = {}) {
   const m = um('SELECT * FROM municipios WHERE ibge=?', ibge)
   if (!m) return []
-  const erros = [...await coletaBasica(m, op), ...await coletaContratos(m, op)]
+  const erros = [...basica ? await coletaBasica(m, op) : [], ...await coletaContratos(m, op)]
   roda('UPDATE municipios SET concluido=? WHERE ibge=?', new Date().toISOString(), ibge)
   console.log(`${m.nome}/${m.uf}: ${um('SELECT count(*) n FROM contratos_reais WHERE ibge=?', ibge).n} contratos${erros.length ? `, ${erros.length} falhas: ${erros.slice(0, 3).join('; ')}` : ''}`)
   return erros
@@ -173,19 +173,24 @@ export async function coleta(ibge, op = OP) {
 
 /* Uma coleta por vez, para não sobrecarregar as fontes. */
 let corrente = Promise.resolve()
-const naFila = new Set()
-export const emColeta = (ibge) => naFila.has(Number(ibge))
-export function enfileira(ibge, op) {
+const naFila = new Set(), buscando = new Set()
+export const emColeta = (ibge) => naFila.has(Number(ibge)) || buscando.has(Number(ibge))
+export function enfileira(ibge, op, extra) {
   if (naFila.has(ibge)) return corrente
   naFila.add(ibge)
-  corrente = corrente.then(() => coleta(ibge, op)).catch((e) => { console.error(e); return [String(e)] }).finally(() => naFila.delete(ibge))
+  corrente = corrente.then(() => coleta(ibge, op, extra)).catch((e) => { console.error(e); return [String(e)] }).finally(() => naFila.delete(ibge))
   return corrente
 }
 export function inclui(ibge, { coletar = true, op } = {}) {
   const m = cadastro(ibge)
   if (!m) return null
   const novo = roda('INSERT OR IGNORE INTO municipios (ibge,nome,uf,cnpj,populacao,incluido) VALUES (?,?,?,?,?,?)', m.ibge, m.nome, m.uf, m.cnpj, m.populacao, new Date().toISOString()).changes
-  if (novo && coletar) enfileira(m.ibge, op)
+  if (novo && coletar) {
+    // Os dados principais entram na hora, sem esperar a fila; os contratos, que demoram, vão para a fila.
+    const linha = um('SELECT * FROM municipios WHERE ibge=?', m.ibge)
+    buscando.add(m.ibge)
+    coletaBasica(linha, op || OP).catch((e) => console.error(e)).finally(() => { buscando.delete(m.ibge); enfileira(m.ibge, op, { basica: false }) })
+  }
   return m
 }
 export async function atualizaMunicipios() {

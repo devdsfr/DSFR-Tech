@@ -215,3 +215,15 @@ test('município não incluído, inválido e envio externo', async () => {
   assert.equal((await post('/m/adicionar', { ibge: '5219753' }, null, { origin: 'https://mal.test' })).status, 403)
   assert.equal((await post('/m/adicionar', { ibge: '99' })).status, 400)
 })
+
+test('links externos e arquivos abrem em nova guia; menu interno não', async () => {
+  let vistos = 0
+  for (const u of ['/m/5208707', '/m/5208707/contratos', '/m/5208707/fontes', '/um/', '/um/documentos', '/um/transparencia/pncp']) {
+    for (const [a, url] of (await (await get(u)).text()).matchAll(/<a [^>]*href="([^"]*)"[^>]*>/g)) {
+      const fora = /^https?:|\/arquivo\//.test(url); if (fora) vistos++
+      assert.equal(a.includes('target="_blank" rel="noopener noreferrer"'), fora, `${u}: ${a}`)
+      assert.ok((a.match(/ rel=/g) || []).length <= 1, a)
+    }
+  }
+  assert.ok(vistos > 5)
+})

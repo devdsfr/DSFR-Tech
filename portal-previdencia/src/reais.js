@@ -1,6 +1,6 @@
 import express, { Router } from 'express'
 import { todos, um } from './db.js'
-import { html, bruto, reais, numeroBR, dataBR, dataExtenso, mesExtenso, hoje, MESES } from './html.js'
+import { html, bruto, novaGuia, reais, numeroBR, dataBR, dataExtenso, mesExtenso, hoje, MESES } from './html.js'
 import { cabeca } from './layout.js'
 import { cadastro, procura, incluidos, inclui, blocos, emColeta } from './municipios.js'
 import { geraCSV } from './csv.js'
@@ -13,7 +13,7 @@ const TESOURO = 'Tesouro Nacional, SICONFI', CADPREV = 'Ministério da Previdên
 
 function pagina(titulo, corpo, m = null, aba = '') {
   const ms = incluidos()
-  return String(html`${cabeca(`${titulo} | Previdência municipal`, html`<meta name="description" content="Dados oficiais da previdência dos servidores municipais, com a fonte de cada número."><link rel="stylesheet" href="/_/site.css"><link rel="stylesheet" href="/_/reais.css">`)}
+  return String(novaGuia(html`${cabeca(`${titulo} | Previdência municipal`, html`<meta name="description" content="Dados oficiais da previdência dos servidores municipais, com a fonte de cada número."><link rel="stylesheet" href="/_/site.css"><link rel="stylesheet" href="/_/reais.css">`)}
 <body><a class="pular" href="#conteudo">Ir para o conteúdo</a>
 <div class="utilidades"><div class="faixa"><button type="button" data-fonte="-1" aria-label="Diminuir o texto">A-</button><button type="button" data-fonte="1" aria-label="Aumentar o texto">A+</button><button type="button" data-contraste>Alto contraste</button></div></div>
 <header class="seletor"><div class="faixa"><a class="nome" href="/">Previdência municipal</a>
@@ -21,7 +21,7 @@ function pagina(titulo, corpo, m = null, aba = '') {
 <a class="mais" href="/m/adicionar">Adicionar município</a></div>
 ${m ? html`<nav aria-label="Seções"><ul class="faixa">${[['', 'Resumo'], ['/contratos', 'Contratos'], ['/fontes', 'Fontes']].map(([h, t]) => html`<li><a href="/m/${m.ibge}${h}"${bruto(aba === h ? ' aria-current="true"' : '')}>${t}</a></li>`)}</ul></nav>` : ''}</header>
 <main id="conteudo" tabindex="-1"><div class="faixa interna">${corpo}</div></main>
-<footer><div class="faixa"><p>Portal independente. Não é site oficial do município, do Tesouro Nacional, do Ministério da Previdência nem do PNCP. Os números vêm das fontes citadas em cada bloco e não são alterados.</p><p><a href="/ipeprev/">Ver a demonstração do sistema para fundos (dados fictícios)</a></p></div></footer></body></html>`)
+<footer><div class="faixa"><p>Portal independente. Não é site oficial do município, do Tesouro Nacional, do Ministério da Previdência nem do PNCP. Os números vêm das fontes citadas em cada bloco e não são alterados.</p><p><a href="/ipeprev/">Ver a demonstração do sistema para fundos (dados fictícios)</a></p></div></footer></body></html>`))
 }
 /** Rodapé de fonte de cada bloco: de onde veio, quando foi consultado e o link da consulta. */
 const fonte = (nome, b, ref = '') => html`<p class="fonte"><strong>Fonte:</strong> ${nome}. ${ref}${b?.consultado ? html` Consultado em ${quando.format(new Date(b.consultado))}. <a href="${b.url}" rel="noopener">Abrir a consulta original</a>` : ''}${b?.erro ? ' A última tentativa de atualizar falhou; o dado acima é o da última consulta que funcionou.' : ''}</p>`

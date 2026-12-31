@@ -71,3 +71,7 @@ export function legivel(h) {
   while (contraste(h, '#ffffff') < 7) h = '#' + [1, 3, 5].map((i) => Math.floor(parseInt(h.slice(i, i + 2), 16) * 0.92).toString(16).padStart(2, '0')).join('')
   return h
 }
+
+/** Links para outros sites e para arquivos abrem em nova guia; a navegação interna continua na mesma. */
+export const novaGuia = (pagina) => bruto(String(pagina).replace(/<a ([^>]*?)href="(https?:\/\/[^"]*|(?:\/[\w-]+)?\/arquivo\/\d+)"([^>]*)>([\s\S]*?)<\/a>/g,
+  (_, antes, url, depois, texto) => `<a ${antes}href="${url}"${depois.replace(/ (rel|target)="[^"]*"/g, '')} target="_blank" rel="noopener noreferrer">${texto}<span class="oculto"> (abre em nova guia)</span></a>`))

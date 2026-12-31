@@ -278,8 +278,19 @@ test('painéis, exportação igual ao filtro, comparador e relatório', async ()
   assert.match(await t('/comparar?m=5201405'), /57,1%/); await t('/comparar?m=x&m=5201405&m=5201405'); await t('/comparar')
   for (const u of ['investimentos', 'relatorio', 'fontes', 'investimentos.csv', 'investimentos.json', 'financeiro.json']) await t('/m/5201405/' + u)
   await t('/glossario'); assert.equal((await (await get('/saude/coletas')).json()).municipios, 2)
-  insere('contratos_reais', { ibge: 5201405, controle: 'c1', tipo: 'Contrato', orgao: 'o', unidade: 'u', numero: '1', objeto: 'a', contratado: 'Barata', cnpj: '11222333000144', assinatura: '2026-01-01', inicio: '2026-01-01', fim: '2099-01-01', valor: 100000, link: 'https://x.test', publicado: '2026-01-01' })
-  insere('contratos_reais', { ibge: 5201405, controle: 'c2', tipo: 'Empenho', orgao: 'o', unidade: 'u', numero: '2', objeto: 'b', contratado: 'Cara', cnpj: '', assinatura: '2025-01-01', inicio: '2025-01-01', fim: '2025-02-01', valor: 900000, link: 'https://x.test', publicado: '2025-01-01' })
+  insere('contratos_reais', { ibge: 5201405, controle: 'c1', tipo: 'Contrato', orgao: 'o', unidade: 'u', numero: '1', objeto: 'a', contratado: 'Barata', cnpj: '11222333000144', assinatura: '2026-01-01', inicio: '2026-01-01', fim: '2099-01-01', valor: 100000, link: 'https://x.test', publicado: '2026-01-01', busca: '1 a barata u' })
+  insere('contratos_reais', { ibge: 5201405, controle: 'c2', tipo: 'Empenho', orgao: 'o', unidade: 'u', numero: '2', objeto: 'b', contratado: 'Cara', cnpj: '', assinatura: '2025-01-01', inicio: '2025-01-01', fim: '2025-02-01', valor: 900000, link: 'https://x.test', publicado: '2025-01-01', busca: '2 b cara u' })
   for (const [q, sim, nao] of [['min=5000', 'Cara', 'Barata'], ['max=5000', 'Barata', 'Cara'], ['vigencia=encerrados', 'Cara', 'Barata'], ['vigencia=vigentes', 'Barata', 'Cara'], ['tipo=Empenho', 'Cara', 'Barata'], ['q=11.222.333/0001-44', 'Barata', 'Cara']]) for (const ext of ['', '.csv', '.json']) { const x = await t(`/m/5201405/contratos${ext}?${q}`); assert.ok(x.includes(sim) && !x.includes('>' + nao + '<') && !x.includes(';' + nao + ';') && !x.includes(`"${nao}"`), q + ext) }
   const o = await t('/m/5201405/contratos?ordem=valor'); assert.ok(o.indexOf('>Cara') < o.indexOf('>Barata')); await t('/m/5201405/contratos?ordem=constructor&min=x&pagina=99')
+})
+
+test('busca ignora acento e maiúscula; valor aceita formato brasileiro', async () => {
+  const { textoBusca } = await import('../src/db.js'), c = { ibge: 5201405, controle: 'c3', tipo: 'Contrato', orgao: 'o', unidade: 'Secretaria de Educação', numero: '3', objeto: 'Construção de creche', contratado: 'Obra', cnpj: '', assinatura: '2026-01-01', inicio: '', fim: '', valor: 5000000, link: 'https://x.test', publicado: '2026-01-01' }
+  insere('contratos_reais', { ...c, busca: textoBusca(c) })
+  const n = async (q) => (await (await get('/m/5201405/contratos.json?' + q)).json()).contratos.length
+  for (const q of ['educacao', 'EDUCAÇÃO', 'creche construcao', 'Educação']) assert.equal(await n('q=' + encodeURIComponent(q)), 1, q)
+  assert.equal(await n('q=%25'), 0)
+  assert.equal(await n('min=50.000&max=50.000,00'), 1); assert.equal(await n('min=50.001'), 0)
+  assert.match(await (await get('/m/5201405/contratos?min=abc')).text(), /não foi entendido/)
+  assert.match(await (await get('/um/busca?q=OLA')).text(), /1 resultado/)
 })

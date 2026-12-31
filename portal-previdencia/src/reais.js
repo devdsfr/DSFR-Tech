@@ -1,6 +1,6 @@
 import express, { Router } from 'express'
 import { todos, um } from './db.js'
-import { html, bruto, novaGuia, reais, numeroBR, dataBR, dataExtenso, mesExtenso, hoje, somaDias, MESES } from './html.js'
+import { html, bruto, novaGuia, reais, numeroBR, dataBR, dataExtenso, mesExtenso, centavos, semAcento, hoje, somaDias, MESES } from './html.js'
 import { cabeca } from './layout.js'
 import { cadastro, procura, incluidos, inclui, blocos, emColeta, visitado, regioes, fonteRegioes } from './municipios.js'
 import * as C from './calculo.js'
@@ -238,19 +238,20 @@ const ORDENS = { recente: ['Assinatura mais recente', 'assinatura DESC,id DESC']
 const VIG = { vigentes: 'Vigentes', vencendo: 'Vencem em 90 dias', encerrados: 'Encerrados' }
 function filtro(req) {
   const g = (k, n = 100) => String([].concat(req.query[k] || '')[0]).trim().slice(0, n), dia = hoje()
-  const f = { ano: /^\d{4}$/.test(g('ano')) ? g('ano') : '', orgao: g('orgao', 200), tipo: g('tipo'), q: g('q'), min: /^\d{1,12}$/.test(g('min')) ? g('min') : '', max: /^\d{1,12}$/.test(g('max')) ? g('max') : '', vigencia: Object.hasOwn(VIG, g('vigencia')) ? g('vigencia') : '', previdencia: g('previdencia') === '1' ? '1' : '', ordem: Object.hasOwn(ORDENS, g('ordem')) ? g('ordem') : '' }
+  const f = { ano: /^\d{4}$/.test(g('ano')) ? g('ano') : '', orgao: g('orgao', 200), tipo: g('tipo'), q: g('q'), min: g('min', 20), max: g('max', 20), vigencia: Object.hasOwn(VIG, g('vigencia')) ? g('vigencia') : '', previdencia: g('previdencia') === '1' ? '1' : '', ordem: Object.hasOwn(ORDENS, g('ordem')) ? g('ordem') : '' }
+  const de = f.min ? centavos(f.min) : null, ate = f.max ? centavos(f.max) : null
   let w = 'ibge=?'; const p = [req.m.ibge], e = (s, ...x) => { w += ' AND ' + s; p.push(...x) }
   if (f.ano) e('assinatura LIKE ?', f.ano + '%')
   if (f.previdencia) e('previdencia=1')
   if (f.orgao) e('unidade=?', f.orgao)
   if (f.tipo) e('tipo=?', f.tipo)
-  if (f.min) e('valor>=?', Number(f.min) * 100)
-  if (f.max) e('valor<=?', Number(f.max) * 100)
+  if (de != null) e('valor>=?', de)
+  if (ate != null) e('valor<=?', ate)
   if (f.vigencia === 'vigentes') e("fim>=? AND (inicio='' OR inicio<=?)", dia, dia)
   if (f.vigencia === 'vencendo') e('fim BETWEEN ? AND ?', dia, somaDias(dia, 90))
   if (f.vigencia === 'encerrados') e("fim<>'' AND fim<?", dia)
-  if (f.q) { const n = f.q.replace(/\D/g, ''), l = `%${f.q}%`; e(`(numero LIKE ? OR objeto LIKE ? OR contratado LIKE ? OR unidade LIKE ?${n.length >= 8 && /^[\d./-]+$/.test(f.q) ? ' OR cnpj LIKE ?' : ''})`, l, l, l, l, ...(n.length >= 8 && /^[\d./-]+$/.test(f.q) ? [n + '%'] : [])) }
-  return { w, p, f, ordem: ORDENS[f.ordem || 'recente'][1] }
+  if (f.q) { const n = f.q.replace(/\D/g, ''), cnpj = n.length >= 8 && /^[\d./-]+$/.test(f.q), ps = semAcento(f.q).split(/\s+/).filter(Boolean).slice(0, 8); e(`((${ps.map(() => 'instr(busca,?)>0').join(' AND ')})${cnpj ? ' OR cnpj LIKE ?' : ''})`, ...ps, ...(cnpj ? [n + '%'] : [])) }
+  return { w, p, f, invalido: (f.min && de == null) || (f.max && ate == null), ordem: ORDENS[f.ordem || 'recente'][1] }
 }
 dadosReais.get('/m/:ibge/contratos.:ext', (req, res, next) => {
   const { ext } = req.params; if (!['csv', 'json'].includes(ext)) return next()
@@ -260,7 +261,7 @@ dadosReais.get('/m/:ibge/contratos.:ext', (req, res, next) => {
   res.type('text/csv; charset=utf-8').send(geraCSV(COLS.map((c) => c[1]), ls.map((l) => COLS.map(([c]) => c === 'valor' ? numeroBR(l[c]) : ['assinatura', 'inicio', 'fim'].includes(c) ? dataBR(l[c]) : l[c]))))
 })
 dadosReais.get('/m/:ibge/contratos', (req, res) => {
-  const m = req.m, { w, p, f, ordem } = filtro(req), POR = 50, sel = (a, b) => bruto(a === b ? ' selected' : '')
+  const m = req.m, { w, p, f, ordem, invalido } = filtro(req), POR = 50, sel = (a, b) => bruto(a === b ? ' selected' : '')
   const { n, s } = um(`SELECT count(*) n,sum(valor) s FROM contratos_reais WHERE ${w}`, ...p), pags = Math.max(1, Math.ceil(n / POR)), pg = Math.min(pags, Math.max(1, parseInt(req.query.pagina) || 1))
   const ls = todos(`SELECT * FROM contratos_reais WHERE ${w} ORDER BY ${ordem} LIMIT ${POR} OFFSET ${(pg - 1) * POR}`, ...p), maior = n > 1 ? um(`SELECT * FROM contratos_reais WHERE ${w} ORDER BY valor DESC LIMIT 1`, ...p) : null
   const lista = (c) => todos(`SELECT ${c} x,count(*) n FROM contratos_reais WHERE ibge=? AND ${c}<>'' GROUP BY 1 ORDER BY 1`, m.ibge), top = (c, k) => todos(`SELECT max(${c}) nome,count(*) n,sum(valor) v FROM contratos_reais WHERE ${w} GROUP BY ${k} ORDER BY v DESC LIMIT 8`, ...p)
@@ -270,7 +271,8 @@ dadosReais.get('/m/:ibge/contratos', (req, res) => {
   const avancado = f.tipo || f.min || f.max || f.vigencia
   res.send(pagina(`Contratos de ${m.nome}`, html`<h1>Contratos</h1><p class="escopo">${escopo('Todo o município', '')}${escopo('Só o fundo de previdência', '1')}</p>
 <form class="filtros"><input type="hidden" name="previdencia" value="${f.previdencia}"><label>Buscar<small>Objeto, fornecedor, CNPJ ou número</small><input name="q" value="${f.q}"></label><label>Ano<select name="ano"><option value="">Todos</option>${anos.map(({ a }) => html`<option${sel(a, f.ano)}>${a}</option>`)}</select></label><label>Órgão<select name="orgao"><option value="">Todos</option>${lista('unidade').map((u) => html`<option value="${u.x}"${sel(u.x, f.orgao)}>${u.x} (${u.n})</option>`)}</select></label><label>Ordem<select name="ordem">${Object.entries(ORDENS).map(([k, [t]]) => html`<option value="${k === 'recente' ? '' : k}"${sel(k, f.ordem || 'recente')}>${t}</option>`)}</select></label>
-<details class="maisf"${bruto(avancado ? ' open' : '')}><summary>Mais filtros</summary><div><label>Tipo<select name="tipo"><option value="">Todos</option>${lista('tipo').map((u) => html`<option value="${u.x}"${sel(u.x, f.tipo)}>${u.x} (${u.n})</option>`)}</select></label><label>Vigência<select name="vigencia"><option value="">Todas</option>${Object.entries(VIG).map(([k, t]) => html`<option value="${k}"${sel(k, f.vigencia)}>${t}</option>`)}</select></label><label>Valor de (R$)<input name="min" inputmode="numeric" pattern="\\d*" value="${f.min}"></label><label>até (R$)<input name="max" inputmode="numeric" pattern="\\d*" value="${f.max}"></label></div></details><button>Filtrar</button>${qs({ previdencia: '' }) ? html`<a href="?${f.previdencia ? 'previdencia=1' : ''}">Limpar</a>` : ''}</form>
+<details class="maisf"${bruto(avancado ? ' open' : '')}><summary>Mais filtros</summary><div><label>Tipo<select name="tipo"><option value="">Todos</option>${lista('tipo').map((u) => html`<option value="${u.x}"${sel(u.x, f.tipo)}>${u.x} (${u.n})</option>`)}</select></label><label>Vigência<select name="vigencia"><option value="">Todas</option>${Object.entries(VIG).map(([k, t]) => html`<option value="${k}"${sel(k, f.vigencia)}>${t}</option>`)}</select></label><label>Valor de (R$)<input name="min" inputmode="decimal" placeholder="Ex.: 10.000" value="${f.min}"></label><label>até (R$)<input name="max" inputmode="decimal" value="${f.max}"></label></div></details><button>Filtrar</button>${qs({ previdencia: '' }) ? html`<a href="?${f.previdencia ? 'previdencia=1' : ''}">Limpar</a>` : ''}</form>
+${invalido ? html`<p class="erro" role="alert">Um dos valores não foi entendido e ficou de fora do filtro. Escreva como 10.000 ou 10000,50.</p>` : ''}
 <p>${pop.format(n)} ${n === 1 ? 'registro' : 'registros'}. Soma dos valores publicados: <strong>${reais(s)}</strong>. Essa soma não é o que foi pago. Baixar este recorte: <a href="/m/${m.ibge}/contratos.csv?${qs()}">CSV</a> ou <a href="/m/${m.ibge}/contratos.json?${qs()}">JSON</a>.</p>
 ${maior && maior.valor > s / 2 ? html`<p class="atencao">Um único contrato responde por ${Math.round(maior.valor / s * 100)}% da soma: <a href="${maior.link}">${maior.contratado}, ${reais(maior.valor)}</a>, com vigência de ${dataBR(maior.inicio)} a ${dataBR(maior.fim)}. O valor está como o órgão publicou e não indica, sozinho, nenhuma irregularidade. Confira na página oficial antes de citar a soma.</p>` : ''}
 ${vence && !f.vigencia ? html`<p><a href="?${qs({ vigencia: 'vencendo', ordem: 'fim' })}">${pop.format(vence)} ${vence === 1 ? 'termina' : 'terminam'} nos próximos 90 dias</a></p>` : ''}

@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import zlib from 'node:zlib'
 import { RAIZ } from './config.js'
-import { todos, um, roda, transacao } from './db.js'
+import { todos, um, roda, transacao, textoBusca } from './db.js'
 import { hoje, slugify, somaDias } from './html.js'
 import { pagina, converte } from './pncp.js'
 
@@ -179,7 +179,7 @@ async function coletaContratos(m, op) {
         const regs = await contratosDe(x.cnpj, x.de, x.ate, op)
         transacao(() => {
           for (const c of regs.values()) {
-            const v = { ...c, previdencia: x.prev || PREV.test(c.unidade) || PREV.test(c.orgao) ? 1 : 0 }, k = Object.keys(v)
+            const v = { ...c, previdencia: x.prev || PREV.test(c.unidade) || PREV.test(c.orgao) ? 1 : 0, busca: textoBusca(c) }, k = Object.keys(v)
             roda(`INSERT INTO contratos_reais (ibge,${k.join(',')}) VALUES (?${',?'.repeat(k.length)}) ON CONFLICT (controle) DO UPDATE SET ${k.map((y) => `${y}=excluded.${y}`).join(',')}`, m.ibge, ...Object.values(v))
           }
           if (regs.size) for (const { id, controle } of todos("SELECT id,controle FROM contratos_reais WHERE substr(controle,1,14)=? AND publicado BETWEEN ? AND ?", x.cnpj, x.de, x.ate)) if (!regs.has(controle)) roda('DELETE FROM contratos_reais WHERE id=?', id)
@@ -259,10 +259,10 @@ const TAB = ['municipios', 'blocos', 'contratos_reais', 'lotes_pncp']
 export function carregaCopia() {
   if (um('SELECT 1 x FROM municipios') || !fs.existsSync(COPIA)) return
   const c = JSON.parse(zlib.gunzipSync(fs.readFileSync(COPIA)))
-  transacao(() => { for (const t of TAB) for (const l of c[t]) roda(`INSERT INTO ${t} (${Object.keys(l).join(',')}) VALUES (${Object.keys(l).map(() => '?').join(',')})`, ...Object.values(l)) })
+  transacao(() => { for (const t of TAB) for (const l of c[t]) { if (t === 'contratos_reais') l.busca = textoBusca(l); roda(`INSERT INTO ${t} (${Object.keys(l).join(',')}) VALUES (${Object.keys(l).map(() => '?').join(',')})`, ...Object.values(l)) } })
 }
 export function gravaCopia() {
-  const c = Object.fromEntries(TAB.map((t) => [t, todos(`SELECT * FROM ${t}`).map(({ id, ...x }) => x)]))
+  const c = Object.fromEntries(TAB.map((t) => [t, todos(`SELECT * FROM ${t}`)  .map(({ id, busca, ...x }) => x)]))
   fs.writeFileSync(COPIA, zlib.gzipSync(JSON.stringify(c), { level: 9 }))
 }
 

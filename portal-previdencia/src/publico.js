@@ -1,7 +1,7 @@
 import express, { Router } from 'express'
 import crypto from 'node:crypto'
 import { todos, um, insere } from './db.js'
-import { html, markdown, reais, numeroBR, hoje, dataBR, dataExtenso, semana, somaDias, tamanho, MESES, bruto } from './html.js'
+import { html, markdown, reais, numeroBR, hoje, dataBR, dataExtenso, semana, somaDias, semAcento, tamanho, MESES, bruto } from './html.js'
 import { site } from './layout.js'
 import { DIMENSOES, ACOES, ROMANO, ITENS, OUTROS, NOME_ITEM, avalia, VERSAO_MANUAL } from './progestao.js'
 import { geraCSV } from './csv.js'
@@ -64,7 +64,7 @@ ${rs.some((r) => r.colegiado_id === c.id) ? html`<h3>Reuniões marcadas</h3><ul>
 
 publico.get('/documentos', (req, res) => {
   const item = NOME_ITEM[req.query.item] ? req.query.item : '', q = String(req.query.q || '').trim().slice(0, 100)
-  const ds = todos(`SELECT * FROM documentos WHERE fundo_id=? AND publicado=1 AND (?='' OR item=?) AND titulo LIKE ? ORDER BY referencia DESC,id DESC LIMIT 300`, req.fundo.id, item, item, `%${q}%`)
+  const ds = todos(`SELECT * FROM documentos WHERE fundo_id=? AND publicado=1 AND (?='' OR item=?) AND semacento(titulo) LIKE ? ORDER BY referencia DESC,id DESC LIMIT 300`, req.fundo.id, item, item, `%${semAcento(q)}%`)
   manda(req, res, item ? NOME_ITEM[item] : 'Documentos', html`<h1>${item ? NOME_ITEM[item] : 'Documentos'}</h1>
 <form class="filtros"><label>Tipo<select name="item"><option value="">Todos</option>${[...ITENS, ...OUTROS].map((x) => html`<option value="${x.id}"${x.id === item ? bruto(' selected') : ''}>${x.nome}</option>`)}</select></label><label>Título<input name="q" value="${q}"></label><button>Filtrar</button></form>
 ${ds.length ? html`<ul class="lista larga">${ds.map((d) => linkDoc(req, d))}</ul>` : html`<p>Nenhum documento encontrado com esse filtro.</p>`}`)
@@ -98,7 +98,7 @@ function consulta(req, tab) {
   const ano = /^\d{4}$/.test(req.query.ano) ? req.query.ano : '', mes = ano && /^(0[1-9]|1[0-2])$/.test(req.query.mes) ? req.query.mes : ''
   let onde = `${T.de} fundo_id=?`; const p = [req.fundo.id]
   if (ano) { onde += ` AND ${T.data} LIKE ?`; p.push(ano + (mes ? '-' + mes : '') + '%') }
-  if (q) { onde += ` AND (${T.busca.map((c) => c + ' LIKE ?').join(' OR ')})`; p.push(...T.busca.map(() => `%${q}%`)) }
+  if (q) { onde += ` AND (${T.busca.map((c) => `semacento(${c}) LIKE ?`).join(' OR ')})`; p.push(...T.busca.map(() => `%${semAcento(q)}%`)) }
   return { T, onde, p, q, ano, mes }
 }
 
@@ -207,11 +207,11 @@ publico.post('/ouvidoria/consulta', corpo, (req, res) => {
 })
 
 publico.get('/busca', (req, res) => {
-  const q = String(req.query.q || '').trim().slice(0, 100), l = `%${q}%`, id = req.fundo.id, u = req.base
+  const q = String(req.query.q || '').trim().slice(0, 100), l = `%${semAcento(q)}%`, id = req.fundo.id, u = req.base
   const rs = q.length < 2 ? [] : [
-    ...todos('SELECT * FROM paginas WHERE fundo_id=? AND publicado=1 AND (titulo LIKE ? OR corpo LIKE ?) LIMIT 20', id, l, l).map((x) => [u + '/p/' + x.slug, x.titulo, 'Página']),
-    ...todos('SELECT * FROM noticias WHERE fundo_id=? AND publicado=1 AND data<=? AND (titulo LIKE ? OR corpo LIKE ?) ORDER BY data DESC LIMIT 20', id, hoje(), l, l).map((x) => [u + '/noticias/' + x.slug, x.titulo, 'Notícia de ' + dataBR(x.data)]),
-    ...todos('SELECT * FROM documentos WHERE fundo_id=? AND publicado=1 AND titulo LIKE ? ORDER BY referencia DESC LIMIT 30', id, l).map((x) => [u + '/arquivo/' + x.id, x.titulo, NOME_ITEM[x.item]]),
+    ...todos('SELECT * FROM paginas WHERE fundo_id=? AND publicado=1 AND (semacento(titulo) LIKE ? OR semacento(corpo) LIKE ?) LIMIT 20', id, l, l).map((x) => [u + '/p/' + x.slug, x.titulo, 'Página']),
+    ...todos('SELECT * FROM noticias WHERE fundo_id=? AND publicado=1 AND data<=? AND (semacento(titulo) LIKE ? OR semacento(corpo) LIKE ?) ORDER BY data DESC LIMIT 20', id, hoje(), l, l).map((x) => [u + '/noticias/' + x.slug, x.titulo, 'Notícia de ' + dataBR(x.data)]),
+    ...todos('SELECT * FROM documentos WHERE fundo_id=? AND publicado=1 AND semacento(titulo) LIKE ? ORDER BY referencia DESC LIMIT 30', id, l).map((x) => [u + '/arquivo/' + x.id, x.titulo, NOME_ITEM[x.item]]),
   ]
   manda(req, res, 'Busca', html`<h1>Busca</h1><p>${q.length < 2 ? 'Digite pelo menos duas letras.' : rs.length ? `${rs.length} ${rs.length === 1 ? 'resultado' : 'resultados'} para "${q}".` : `Nada encontrado para "${q}". Tente uma palavra mais simples.`}</p><ul class="lista larga">${rs.map(([h, t, s]) => html`<li><a href="${h}">${t}</a><small>${s}</small></li>`)}</ul>`)
 })

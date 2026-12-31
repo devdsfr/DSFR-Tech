@@ -2,6 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { DADOS } from './config.js'
+import { semAcento } from './html.js'
 
 fs.mkdirSync(path.join(DADOS, 'arquivos'), { recursive: true })
 export const db = new DatabaseSync(path.join(DADOS, 'portal.db'))
@@ -114,6 +115,12 @@ for (const [c, tipo] of [['pncp_cnpj', "TEXT NOT NULL DEFAULT ''"], ['pncp_unida
   if (!temColuna('fundos', c)) db.exec(`ALTER TABLE fundos ADD COLUMN ${c} ${tipo}`)
 }
 
+if (!temColuna('contratos_reais', 'busca')) db.exec('ALTER TABLE contratos_reais ADD COLUMN busca TEXT')
+db.exec('CREATE INDEX IF NOT EXISTS i_creais2 ON contratos_reais (ibge, unidade, tipo, valor, fim, inicio, assinatura, previdencia, contratado, cnpj)')
+db.function('semacento', { deterministic: true }, semAcento)
+/** Texto pesquisável do contrato, já sem acento, para a busca não depender de como a pessoa escreve. */
+export const textoBusca = (c) => semAcento([c.numero, c.objeto, c.contratado, c.unidade].join(' '))
+
 const cache = new Map()
 const st = (sql) => {
   if (!cache.has(sql)) cache.set(sql, db.prepare(sql))
@@ -122,6 +129,9 @@ const st = (sql) => {
 export const todos = (sql, ...p) => st(sql).all(...p)
 export const um = (sql, ...p) => st(sql).get(...p)
 export const roda = (sql, ...p) => st(sql).run(...p)
+
+db.function('textobusca', { deterministic: true }, (numero, objeto, contratado, unidade) => textoBusca({ numero, objeto, contratado, unidade }))
+db.exec('UPDATE contratos_reais SET busca=textobusca(numero,objeto,contratado,unidade) WHERE busca IS NULL')
 
 export function insere(tabela, dados) {
   const c = Object.keys(dados)
